@@ -1,13 +1,14 @@
 import { ExternalLink, FolderInput, RefreshCw, Settings } from "lucide-react";
 import { useEffect, useState } from "react";
+import { translate } from "../shared/i18n";
 import { getRules, getSettings, saveSettings } from "../shared/storage";
-import type { ExtensionSettings, RuntimeStatus } from "../shared/types";
+import type { ExtensionSettings, Locale, RuntimeStatus } from "../shared/types";
 
 type ActionState = "idle" | "loading" | "done" | "error";
 
 const fallbackStatus: RuntimeStatus = {
   enabled: true,
-  ruleCount: 0
+  ruleCount: 0,
 };
 
 function sendRuntimeMessage<T>(message: unknown): Promise<T | null> {
@@ -22,20 +23,42 @@ export function App() {
   const [settings, setSettings] = useState<ExtensionSettings | null>(null);
   const [status, setStatus] = useState<RuntimeStatus>(fallbackStatus);
   const [actionState, setActionState] = useState<ActionState>("idle");
+  const locale = settings?.locale ?? "zh-CN";
+  const t = (key: string, variables?: Record<string, string | number>) =>
+    translate(locale, key, variables);
+
+  async function refreshState() {
+    try {
+      const [nextSettings, rules] = await Promise.all([
+        getSettings(),
+        getRules(),
+      ]);
+      const response = await sendRuntimeMessage<{
+        ok: boolean;
+        status?: RuntimeStatus;
+      }>({
+        type: "GET_STATUS",
+      });
+
+      setSettings(nextSettings);
+      setStatus(
+        response?.status ?? {
+          enabled: nextSettings.enabled,
+          ruleCount: rules.length,
+        },
+      );
+    } catch {
+      setActionState("error");
+    }
+  }
 
   useEffect(() => {
     void refreshState();
   }, []);
 
-  async function refreshState() {
-    const [nextSettings, rules] = await Promise.all([getSettings(), getRules()]);
-    const response = await sendRuntimeMessage<{ ok: boolean; status?: RuntimeStatus }>({
-      type: "GET_STATUS"
-    });
-
-    setSettings(nextSettings);
-    setStatus(response?.status ?? { enabled: nextSettings.enabled, ruleCount: rules.length });
-  }
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   async function toggleEnabled(enabled: boolean) {
     if (!settings) {
@@ -45,19 +68,45 @@ export function App() {
     const nextSettings = { ...settings, enabled };
     setSettings(nextSettings);
     setStatus((current) => ({ ...current, enabled }));
-    await saveSettings(nextSettings);
+    try {
+      await saveSettings(nextSettings);
+    } catch {
+      setSettings(settings);
+      setStatus((current) => ({ ...current, enabled: settings.enabled }));
+      setActionState("error");
+    }
+  }
+
+  async function changeLocale(locale: Locale) {
+    if (!settings) return;
+    const previousSettings = settings;
+    const nextSettings = { ...settings, locale };
+    setSettings(nextSettings);
+    try {
+      await saveSettings(nextSettings);
+    } catch {
+      setSettings(previousSettings);
+      setActionState("error");
+    }
   }
 
   async function routeWindowNow() {
     setActionState("loading");
-    const response = await sendRuntimeMessage<{ ok: boolean; status?: RuntimeStatus }>({
-      type: "ROUTE_CURRENT_WINDOW"
-    });
+    try {
+      const response = await sendRuntimeMessage<{
+        ok: boolean;
+        status?: RuntimeStatus;
+      }>({
+        type: "ROUTE_CURRENT_WINDOW",
+      });
 
-    if (response?.ok) {
-      setActionState("done");
-      setStatus(response.status ?? status);
-    } else {
+      if (response?.ok) {
+        setActionState("done");
+        setStatus(response.status ?? status);
+      } else {
+        setActionState("error");
+      }
+    } catch {
       setActionState("error");
     }
 
@@ -75,21 +124,39 @@ export function App() {
       <header className="popup-header">
         <div>
           <p className="eyebrow">Auto Tab Router</p>
-          <h1>Tab groups</h1>
+          <h1>{t("tabGroups")}</h1>
         </div>
-        <FolderInput aria-hidden="true" size={24} />
+        <div className="popup-header-actions">
+          <select
+            aria-label={t("language")}
+            className="popup-language"
+            disabled={!settings}
+            onChange={(event) =>
+              void changeLocale(event.currentTarget.value as Locale)
+            }
+            value={locale}
+          >
+            <option value="zh-CN">{t("chinese")}</option>
+            <option value="en">{t("english")}</option>
+          </select>
+          <FolderInput aria-hidden="true" size={24} />
+        </div>
       </header>
 
       <section className="status-row">
         <label className="toggle-row">
           <input
             checked={settings?.enabled ?? status.enabled}
-            onChange={(event) => void toggleEnabled(event.currentTarget.checked)}
+            onChange={(event) =>
+              void toggleEnabled(event.currentTarget.checked)
+            }
             type="checkbox"
           />
-          <span>启用自动分组</span>
+          <span>{t("enableAutoGrouping")}</span>
         </label>
-        <span className="rule-count">{status.ruleCount} rules</span>
+        <span className="rule-count">
+          {t("ruleCount", { count: status.ruleCount })}
+        </span>
       </section>
 
       <div className="button-stack">
@@ -100,17 +167,25 @@ export function App() {
           type="button"
         >
           <RefreshCw size={16} />
-          {actionState === "loading" ? "整理中..." : "立即整理当前窗口"}
+          {actionState === "loading" ? t("organizing") : t("organizeWindow")}
         </button>
-        <button className="secondary-button" onClick={openOptionsPage} type="button">
+        <button
+          className="secondary-button"
+          onClick={openOptionsPage}
+          type="button"
+        >
           <Settings size={16} />
-          管理规则
+          {t("manageRules")}
           <ExternalLink size={14} />
         </button>
       </div>
 
-      {actionState === "done" && <p className="feedback success">当前窗口已整理。</p>}
-      {actionState === "error" && <p className="feedback error">整理失败，请查看扩展日志。</p>}
+      {actionState === "done" && (
+        <p className="feedback success">{t("organizeDone")}</p>
+      )}
+      {actionState === "error" && (
+        <p className="feedback error">{t("organizeFailed")}</p>
+      )}
     </main>
   );
 }

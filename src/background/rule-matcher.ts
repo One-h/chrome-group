@@ -1,5 +1,6 @@
 import type { RoutingRule } from "../shared/types";
 import { getHostname, normalizeDomain } from "../shared/utils";
+import { sortRulesForMatching } from "../shared/rules";
 
 export function matchesRule(url: string, rule: RoutingRule): boolean {
   if (!rule.enabled || !rule.pattern.trim()) {
@@ -16,7 +17,10 @@ export function matchesRule(url: string, rule: RoutingRule): boolean {
     case "domain_suffix": {
       const hostname = getHostname(url);
       const normalizedPattern = normalizeDomain(pattern);
-      return hostname === normalizedPattern || Boolean(hostname?.endsWith(`.${normalizedPattern}`));
+      return (
+        hostname === normalizedPattern ||
+        Boolean(hostname?.endsWith(`.${normalizedPattern}`))
+      );
     }
     case "url_contains":
       return url.includes(pattern);
@@ -33,16 +37,11 @@ export function matchesRule(url: string, rule: RoutingRule): boolean {
   }
 }
 
-export function matchRule(url: string, rules: RoutingRule[]): RoutingRule | null {
-  const indexedRules = rules.map((rule, index) => ({ rule, index }));
-
-  indexedRules.sort((left, right) => {
-    if (right.rule.priority !== left.rule.priority) {
-      return right.rule.priority - left.rule.priority;
-    }
-
-    return left.index - right.index;
-  });
-
-  return indexedRules.find(({ rule }) => matchesRule(url, rule))?.rule ?? null;
+export function matchRule(
+  url: string,
+  rules: RoutingRule[],
+  alreadySorted = false,
+): RoutingRule | null {
+  const candidates = alreadySorted ? rules : sortRulesForMatching(rules);
+  return candidates.find((rule) => matchesRule(url, rule)) ?? null;
 }

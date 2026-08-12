@@ -30,9 +30,21 @@ python3 skills/generate-chrome-group-rules/scripts/chrome_history_to_rules.py \
   --output suggested-tab-rules.json
 ```
 
+Keep generated groups within the script's finite taxonomy. Never use a page title,
+site name, or domain as a new group-name fallback; unknown sites belong in
+`其他常用`. Check the aggregate group and one-rule-group counts before handoff.
+
+When the user wants to replace scattered existing groups, add:
+
+```bash
+--merge-existing --consolidate-existing --output recommended-tab-rules.json
+```
+
 The script copies Chrome's History SQLite database to a temporary path before reading it. Keep the analysis local. Do not paste raw browsing history, full URLs, page titles, or sensitive domains into the chat unless the user explicitly asks.
 
-After running it, report only aggregate results: domains scanned, rules generated, skipped existing domains, and the output path. The user can import the generated JSON from the extension options page.
+After running it, report only aggregate results: domains scanned, rules generated,
+groups generated, one-rule groups, skipped existing domains, and the output path.
+The user can import the generated JSON from the extension options page.
 
 ## Coding Notes
 

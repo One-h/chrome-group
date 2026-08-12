@@ -8,11 +8,18 @@ body {
   color: #18212f;
   background: #f6f7f9;
   font-family:
-    Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    "Segoe UI",
+    sans-serif;
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -26,6 +33,23 @@ input {
   align-items: center;
   justify-content: space-between;
   margin-bottom: 18px;
+}
+
+.popup-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.popup-language {
+  min-height: 30px;
+  border: 1px solid #ccd4df;
+  border-radius: 7px;
+  color: #344054;
+  background: #ffffff;
+  padding: 0 6px;
+  font-size: 12px;
+  font-weight: 800;
 }
 
 .eyebrow {

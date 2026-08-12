@@ -1,11 +1,25 @@
-import { moveTabToGroup } from "./group-manager";
+import {
+  getGroupsByTitle,
+  moveTabToGroup,
+  type GroupLookup,
+} from "./group-manager";
 import { matchRule } from "./rule-matcher";
-import { getRules, getSettings } from "./storage";
+import { getRoutingState, type RoutingState } from "./config-cache";
+import {
+  forgetManagedTab,
+  getManagedTab,
+  rememberManagedTab,
+} from "./managed-tabs";
 import { shouldIgnoreUrl } from "../shared/utils";
 
-export async function routeTab(tabId: number, tab?: chrome.tabs.Tab): Promise<void> {
+export async function routeTab(
+  tabId: number,
+  tab?: chrome.tabs.Tab,
+  routingState?: RoutingState,
+  groups?: GroupLookup,
+): Promise<void> {
   try {
-    const [settings, rules] = await Promise.all([getSettings(), getRules()]);
+    const { settings, rules } = routingState ?? (await getRoutingState());
 
     if (!settings.enabled) {
       return;
@@ -25,13 +39,29 @@ export async function routeTab(tabId: number, tab?: chrome.tabs.Tab): Promise<vo
       return;
     }
 
-    if (!settings.moveExistingGroupedTabs && currentTab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) {
+    let managedTab = undefined;
+    if (currentTab.groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) {
+      managedTab = await getManagedTab(tabId);
+      if (!settings.moveExistingGroupedTabs && !managedTab) return;
+    }
+
+    const matchedRule = matchRule(currentTab.url, rules, true);
+
+    if (!matchedRule) {
+      managedTab ??= await getManagedTab(tabId);
+
+      if (managedTab && currentTab.groupId === managedTab.groupId) {
+        await chrome.tabs.ungroup(tabId);
+      }
+
+      if (managedTab) {
+        await forgetManagedTab(tabId);
+      }
+
       return;
     }
 
-    const matchedRule = matchRule(currentTab.url, rules);
-
-    if (!matchedRule || typeof currentTab.windowId !== "number") {
+    if (typeof currentTab.windowId !== "number") {
       return;
     }
 
@@ -40,11 +70,23 @@ export async function routeTab(tabId: number, tab?: chrome.tabs.Tab): Promise<vo
       windowId: currentTab.windowId,
       rule: matchedRule,
       autoCollapseGroups: settings.autoCollapseGroups,
-      currentGroupId: currentTab.groupId
+      currentGroupId: currentTab.groupId,
+      groups,
     });
 
+    if (groupId !== null) {
+      await rememberManagedTab(tabId, {
+        groupId,
+        groupName: matchedRule.groupName,
+      });
+    }
+
     if (settings.debugMode && groupId !== null) {
-      console.debug("[Auto Tab Router] moved tab", { tabId, groupId, matchedRule });
+      console.debug("[Auto Tab Router] moved tab", {
+        tabId,
+        groupId,
+        matchedRule,
+      });
     }
   } catch (error) {
     console.warn("[Auto Tab Router] Failed to route tab", error);
@@ -53,11 +95,21 @@ export async function routeTab(tabId: number, tab?: chrome.tabs.Tab): Promise<vo
 
 export async function routeCurrentWindow(): Promise<void> {
   try {
-    const tabs = await chrome.tabs.query({ currentWindow: true });
+    const [tabs, routingState] = await Promise.all([
+      chrome.tabs.query({ currentWindow: true }),
+      getRoutingState(),
+    ]);
+    const windowId = tabs.find(
+      (tab) => typeof tab.windowId === "number",
+    )?.windowId;
+    const groups =
+      typeof windowId === "number"
+        ? await getGroupsByTitle(windowId)
+        : undefined;
 
     for (const tab of tabs) {
       if (typeof tab.id === "number") {
-        await routeTab(tab.id, tab);
+        await routeTab(tab.id, tab, routingState, groups);
       }
     }
   } catch (error) {

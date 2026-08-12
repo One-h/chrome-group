@@ -13,9 +13,10 @@ function createRule(overrides: Partial<RoutingRule>): RoutingRule {
     color: "blue",
     collapse: false,
     priority: 10,
+    order: 0,
     createdAt: 1,
     updatedAt: 1,
-    ...overrides
+    ...overrides,
   };
 }
 
@@ -28,7 +29,10 @@ describe("matchesRule", () => {
   });
 
   it("matches domain suffixes", () => {
-    const rule = createRule({ matchType: "domain_suffix", pattern: "github.com" });
+    const rule = createRule({
+      matchType: "domain_suffix",
+      pattern: "github.com",
+    });
 
     expect(matchesRule("https://github.com", rule)).toBe(true);
     expect(matchesRule("https://docs.github.com", rule)).toBe(true);
@@ -39,14 +43,20 @@ describe("matchesRule", () => {
     expect(
       matchesRule(
         "https://github.com/my-company/project-a",
-        createRule({ matchType: "url_contains", pattern: "github.com/my-company" })
-      )
+        createRule({
+          matchType: "url_contains",
+          pattern: "github.com/my-company",
+        }),
+      ),
     ).toBe(true);
     expect(
       matchesRule(
         "https://github.com/my-company/project-a",
-        createRule({ matchType: "url_prefix", pattern: "https://github.com/my-company" })
-      )
+        createRule({
+          matchType: "url_prefix",
+          pattern: "https://github.com/my-company",
+        }),
+      ),
     ).toBe(true);
   });
 
@@ -54,28 +64,53 @@ describe("matchesRule", () => {
     expect(
       matchesRule(
         "https://github.com/openai/issues",
-        createRule({ matchType: "regex", pattern: "^https://github\\.com/[^/]+/issues" })
-      )
+        createRule({
+          matchType: "regex",
+          pattern: "^https://github\\.com/[^/]+/issues",
+        }),
+      ),
     ).toBe(true);
     expect(
       matchesRule(
         "https://github.com/openai/issues",
-        createRule({ matchType: "regex", pattern: "[" })
-      )
+        createRule({ matchType: "regex", pattern: "[" }),
+      ),
     ).toBe(false);
   });
 
   it("prefers higher priority rules and preserves order for ties", () => {
     const rules = [
-      createRule({ id: "low", groupName: "低", matchType: "domain_suffix", priority: 1 }),
-      createRule({ id: "high", groupName: "高", matchType: "domain_suffix", priority: 99 })
+      createRule({
+        id: "low",
+        groupName: "低",
+        matchType: "domain_suffix",
+        priority: 1,
+      }),
+      createRule({
+        id: "high",
+        groupName: "高",
+        matchType: "domain_suffix",
+        priority: 99,
+      }),
     ];
 
     expect(matchRule("https://docs.github.com", rules)?.id).toBe("high");
 
     const tiedRules = [
-      createRule({ id: "first", groupName: "一", matchType: "domain_suffix", priority: 10 }),
-      createRule({ id: "second", groupName: "二", matchType: "domain_suffix", priority: 10 })
+      createRule({
+        id: "first",
+        groupName: "一",
+        matchType: "domain_suffix",
+        priority: 10,
+        order: 1,
+      }),
+      createRule({
+        id: "second",
+        groupName: "二",
+        matchType: "domain_suffix",
+        priority: 10,
+        order: 2,
+      }),
     ];
 
     expect(matchRule("https://docs.github.com", tiedRules)?.id).toBe("first");

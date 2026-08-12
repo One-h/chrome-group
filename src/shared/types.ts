@@ -10,11 +10,9 @@ export type GroupColor =
   | "orange";
 
 export type MatchType =
-  | "domain"
-  | "domain_suffix"
-  | "url_contains"
-  | "url_prefix"
-  | "regex";
+  "domain" | "domain_suffix" | "url_contains" | "url_prefix" | "regex";
+
+export type Locale = "zh-CN" | "en";
 
 export interface RoutingRule {
   id: string;
@@ -26,11 +24,13 @@ export interface RoutingRule {
   color: GroupColor;
   collapse: boolean;
   priority: number;
+  order: number;
   createdAt: number;
   updatedAt: number;
 }
 
 export interface ExtensionSettings {
+  locale: Locale;
   enabled: boolean;
   autoCollapseGroups: boolean;
   ignorePinnedTabs: boolean;
@@ -47,15 +47,24 @@ export interface StorageSchema {
 
 export interface ExportPayload {
   version: 1;
-  rules: Array<Omit<RoutingRule, "id" | "createdAt" | "updatedAt"> & Partial<Pick<RoutingRule, "id" | "createdAt" | "updatedAt">>>;
+  mode?: "append" | "replace";
+  rules: Array<
+    Omit<RoutingRule, "id" | "createdAt" | "updatedAt"> &
+      Partial<Pick<RoutingRule, "id" | "createdAt" | "updatedAt">>
+  >;
   settings?: Partial<ExtensionSettings>;
 }
 
 export type RuntimeMessage =
-  | { type: "ROUTE_CURRENT_WINDOW" }
-  | { type: "GET_STATUS" };
+  { type: "ROUTE_CURRENT_WINDOW" } | { type: "GET_STATUS" };
 
 export interface RuntimeStatus {
   enabled: boolean;
   ruleCount: number;
+}
+
+export interface RuleConflict {
+  ruleId: string;
+  kind: "duplicate-match" | "group-style";
+  detail: string;
 }

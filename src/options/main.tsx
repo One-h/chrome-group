@@ -6,5 +6,5 @@ import "./styles.css";
 createRoot(document.getElementById("root")!).render(
   <React.StrictMode>
     <OptionsPage />
-  </React.StrictMode>
+  </React.StrictMode>,
 );

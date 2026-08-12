@@ -1,4 +1,4 @@
-import { GROUP_COLORS, MATCH_TYPES } from "./constants";
+import { GROUP_COLORS, MATCH_TYPES, MAX_DEBOUNCE_MS } from "./constants";
 import type { ExportPayload, ExtensionSettings, RoutingRule } from "./types";
 import { createId, safeNumber } from "./utils";
 
@@ -6,12 +6,23 @@ type RuleInput = Partial<RoutingRule> & Record<string, unknown>;
 
 export function exportRulesPayload(
   rules: RoutingRule[],
-  settings: ExtensionSettings
+  settings: ExtensionSettings,
 ): ExportPayload {
   return {
     version: 1,
-    rules: rules.map(({ id: _id, createdAt: _createdAt, updatedAt: _updatedAt, ...rule }) => rule),
-    settings
+    mode: "replace",
+    rules: rules.map((rule) => ({
+      enabled: rule.enabled,
+      name: rule.name,
+      matchType: rule.matchType,
+      pattern: rule.pattern,
+      groupName: rule.groupName,
+      color: rule.color,
+      collapse: rule.collapse,
+      priority: rule.priority,
+      order: rule.order,
+    })),
+    settings,
   };
 }
 
@@ -34,6 +45,10 @@ export function validateRule(rule: Partial<RoutingRule>): string | null {
 
   if (!rule.color || !GROUP_COLORS.includes(rule.color)) {
     return "Group color is invalid.";
+  }
+
+  if (typeof rule.priority !== "number" || !Number.isFinite(rule.priority)) {
+    return "Priority must be a finite number.";
   }
 
   if (rule.matchType === "regex") {
@@ -60,12 +75,14 @@ export function createBlankRule(): RoutingRule {
     color: "blue",
     collapse: false,
     priority: 10,
+    order: 0,
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
 }
 
 export interface ParsedImportPayload {
+  mode: "append" | "replace";
   rules: RoutingRule[];
   settings?: Partial<ExtensionSettings>;
 }
@@ -81,23 +98,35 @@ export function parseImportPayload(rawValue: string): ParsedImportPayload {
     throw new Error("Import JSON must include a rules array.");
   }
 
+  if (parsed.mode && !["append", "replace"].includes(parsed.mode)) {
+    throw new Error("Import mode must be append or replace.");
+  }
+
   return {
-    rules: parsed.rules.map((inputRule, index) => normalizeImportedRule(inputRule as RuleInput, index)),
+    mode: parsed.mode === "replace" ? "replace" : "append",
+    rules: parsed.rules.map((inputRule, index) =>
+      normalizeImportedRule(inputRule as RuleInput, index),
+    ),
     settings:
       parsed.settings && typeof parsed.settings === "object"
         ? normalizeImportedSettings(parsed.settings)
-        : undefined
+        : undefined,
   };
 }
 
-function normalizeImportedRule(inputRule: RuleInput, index: number): RoutingRule {
+function normalizeImportedRule(
+  inputRule: RuleInput,
+  index: number,
+): RoutingRule {
   const now = Date.now();
-  const matchType = MATCH_TYPES.includes(inputRule.matchType as RoutingRule["matchType"])
-    ? (inputRule.matchType as RoutingRule["matchType"])
-    : "domain_suffix";
-  const color = GROUP_COLORS.includes(inputRule.color as RoutingRule["color"])
-    ? (inputRule.color as RoutingRule["color"])
-    : "blue";
+  if (!MATCH_TYPES.includes(inputRule.matchType as RoutingRule["matchType"])) {
+    throw new Error(`Rule ${index + 1}: Match type is invalid.`);
+  }
+  if (!GROUP_COLORS.includes(inputRule.color as RoutingRule["color"])) {
+    throw new Error(`Rule ${index + 1}: Group color is invalid.`);
+  }
+  const matchType = inputRule.matchType as RoutingRule["matchType"];
+  const color = inputRule.color as RoutingRule["color"];
 
   const rule: RoutingRule = {
     id: createId("imported"),
@@ -107,10 +136,12 @@ function normalizeImportedRule(inputRule: RuleInput, index: number): RoutingRule
     pattern: String(inputRule.pattern || ""),
     groupName: String(inputRule.groupName || ""),
     color,
-    collapse: typeof inputRule.collapse === "boolean" ? inputRule.collapse : false,
+    collapse:
+      typeof inputRule.collapse === "boolean" ? inputRule.collapse : false,
     priority: safeNumber(inputRule.priority, 10),
+    order: safeNumber(inputRule.order, index),
     createdAt: now,
-    updatedAt: now
+    updatedAt: now,
   };
 
   const validationError = validateRule(rule);
@@ -123,9 +154,13 @@ function normalizeImportedRule(inputRule: RuleInput, index: number): RoutingRule
 }
 
 function normalizeImportedSettings(
-  inputSettings: Partial<ExtensionSettings>
+  inputSettings: Partial<ExtensionSettings>,
 ): Partial<ExtensionSettings> {
   const settings: Partial<ExtensionSettings> = {};
+
+  if (inputSettings.locale === "zh-CN" || inputSettings.locale === "en") {
+    settings.locale = inputSettings.locale;
+  }
 
   for (const key of [
     "enabled",
@@ -133,15 +168,21 @@ function normalizeImportedSettings(
     "ignorePinnedTabs",
     "ignoreInternalPages",
     "moveExistingGroupedTabs",
-    "debugMode"
+    "debugMode",
   ] as const) {
     if (typeof inputSettings[key] === "boolean") {
       settings[key] = inputSettings[key];
     }
   }
 
-  if (typeof inputSettings.debounceMs === "number" && Number.isFinite(inputSettings.debounceMs)) {
-    settings.debounceMs = Math.max(0, inputSettings.debounceMs);
+  if (
+    typeof inputSettings.debounceMs === "number" &&
+    Number.isFinite(inputSettings.debounceMs)
+  ) {
+    settings.debounceMs = Math.min(
+      MAX_DEBOUNCE_MS,
+      Math.max(0, inputSettings.debounceMs),
+    );
   }
 
   return settings;

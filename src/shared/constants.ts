@@ -1,8 +1,13 @@
-import type { ExtensionSettings, GroupColor, MatchType, RoutingRule } from "./types";
+import type {
+  ExtensionSettings,
+  GroupColor,
+  MatchType,
+  RoutingRule,
+} from "./types";
 
 export const STORAGE_KEYS = {
   RULES: "rules",
-  SETTINGS: "settings"
+  SETTINGS: "settings",
 } as const;
 
 export const GROUP_COLORS: GroupColor[] = [
@@ -14,7 +19,7 @@ export const GROUP_COLORS: GroupColor[] = [
   "pink",
   "purple",
   "cyan",
-  "orange"
+  "orange",
 ];
 
 export const MATCH_TYPES: MatchType[] = [
@@ -22,17 +27,20 @@ export const MATCH_TYPES: MatchType[] = [
   "domain_suffix",
   "url_contains",
   "url_prefix",
-  "regex"
+  "regex",
 ];
 
+export const MAX_DEBOUNCE_MS = 10_000;
+
 export const DEFAULT_SETTINGS: ExtensionSettings = {
+  locale: "zh-CN",
   enabled: true,
   autoCollapseGroups: false,
   ignorePinnedTabs: true,
   ignoreInternalPages: true,
   moveExistingGroupedTabs: true,
   debounceMs: 300,
-  debugMode: false
+  debugMode: false,
 };
 
 const DEFAULT_RULE_TIMESTAMP = 1_700_000_000_000;
@@ -48,8 +56,9 @@ export const DEFAULT_RULES: RoutingRule[] = [
     color: "blue",
     collapse: false,
     priority: 10,
+    order: 0,
     createdAt: DEFAULT_RULE_TIMESTAMP,
-    updatedAt: DEFAULT_RULE_TIMESTAMP
+    updatedAt: DEFAULT_RULE_TIMESTAMP,
   },
   {
     id: "default_openai",
@@ -61,9 +70,10 @@ export const DEFAULT_RULES: RoutingRule[] = [
     color: "purple",
     collapse: false,
     priority: 10,
+    order: 1,
     createdAt: DEFAULT_RULE_TIMESTAMP,
-    updatedAt: DEFAULT_RULE_TIMESTAMP
-  }
+    updatedAt: DEFAULT_RULE_TIMESTAMP,
+  },
 ];
 
 export const INTERNAL_URL_PREFIXES = [
@@ -72,5 +82,5 @@ export const INTERNAL_URL_PREFIXES = [
   "edge://",
   "about:",
   "devtools://",
-  "file://"
+  "file://",
 ];

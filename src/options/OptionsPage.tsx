@@ -1,23 +1,58 @@
 import {
   Check,
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   Download,
   FileInput,
   Pencil,
   Plus,
   Save,
+  Search,
   Trash2,
-  X
+  Undo2,
+  X,
 } from "lucide-react";
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
-import { GROUP_COLORS, MATCH_TYPES } from "../shared/constants";
+import {
+  GROUP_COLORS,
+  MATCH_TYPES,
+  MAX_DEBOUNCE_MS,
+} from "../shared/constants";
 import {
   createBlankRule,
   exportRulesPayload,
   parseImportPayload,
-  validateRule
+  validateRule,
 } from "../shared/import-export";
-import { getStorageState, saveRules, saveSettings } from "../shared/storage";
-import type { ExtensionSettings, GroupColor, MatchType, RoutingRule } from "../shared/types";
+import {
+  getStorageState,
+  saveRules,
+  saveSettings,
+  saveStorageState,
+} from "../shared/storage";
+import type {
+  ExtensionSettings,
+  GroupColor,
+  MatchType,
+  RoutingRule,
+} from "../shared/types";
+import {
+  applyGroupStyle,
+  findRuleConflicts,
+  getGroupOptions,
+  sortRulesForMatching,
+} from "../shared/rules";
+import type { GroupOption } from "../shared/rules";
+import { matchRule } from "../background/rule-matcher";
+import {
+  colorLabel,
+  conflictLabel,
+  errorLabel,
+  matchTypeLabel,
+  translate,
+} from "../shared/i18n";
+import type { Locale } from "../shared/types";
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
@@ -27,27 +62,31 @@ interface RuleGroup {
   rules: RoutingRule[];
 }
 
+interface UndoState {
+  kind: "delete" | "clear";
+  rules: RoutingRule[];
+}
+
 function cloneRule(rule: RoutingRule): RoutingRule {
   return { ...rule };
 }
 
-function sortRules(rules: RoutingRule[]): RoutingRule[] {
-  return [...rules].sort((left, right) => right.priority - left.priority || left.createdAt - right.createdAt);
-}
-
-function groupRulesByName(rules: RoutingRule[]): RuleGroup[] {
+function groupRulesByName(rules: RoutingRule[], locale: Locale): RuleGroup[] {
   const groups = new Map<string, RoutingRule[]>();
 
   for (const rule of rules) {
-    const groupName = rule.groupName.trim() || "未命名分组";
+    const groupName =
+      rule.groupName.trim() || translate(locale, "unnamedGroup");
     groups.set(groupName, [...(groups.get(groupName) ?? []), rule]);
   }
 
   return Array.from(groups, ([groupName, groupedRules]) => ({
     groupName,
     enabledCount: groupedRules.filter((rule) => rule.enabled).length,
-    rules: groupedRules
-  })).sort((left, right) => left.groupName.localeCompare(right.groupName, "zh-Hans-CN"));
+    rules: sortRulesForMatching(groupedRules),
+  })).sort((left, right) =>
+    left.groupName.localeCompare(right.groupName, locale),
+  );
 }
 
 export function OptionsPage() {
@@ -56,60 +95,178 @@ export function OptionsPage() {
   const [editingRule, setEditingRule] = useState<RoutingRule | null>(null);
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [message, setMessage] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [undoState, setUndoState] = useState<UndoState | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const rulesRef = useRef<RoutingRule[]>([]);
+  const settingsRef = useRef<ExtensionSettings | null>(null);
+  const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const saveTimerRef = useRef<number | null>(null);
+  const saveOperationRef = useRef(0);
 
-  const validationError = useMemo(
-    () => (editingRule ? validateRule(editingRule) : null),
-    [editingRule]
+  const locale = settings?.locale ?? "zh-CN";
+  const t = (key: string, variables?: Record<string, string | number>) =>
+    translate(locale, key, variables);
+  const validationError = useMemo(() => {
+    const error = editingRule ? validateRule(editingRule) : null;
+    return error ? translate(locale, error) : null;
+  }, [editingRule, locale]);
+  const conflicts = useMemo(() => findRuleConflicts(rules), [rules]);
+  const groupOptions = useMemo(() => getGroupOptions(rules), [rules]);
+  const filteredRules = useMemo(() => {
+    const query = searchQuery.trim().toLocaleLowerCase();
+    if (!query) return rules;
+    return rules.filter((rule) =>
+      [rule.name, rule.pattern, rule.groupName, rule.matchType].some((value) =>
+        value.toLocaleLowerCase().includes(query),
+      ),
+    );
+  }, [rules, searchQuery]);
+  const groupedRules = useMemo(
+    () => groupRulesByName(filteredRules, locale),
+    [filteredRules, locale],
   );
-  const groupedRules = useMemo(() => groupRulesByName(rules), [rules]);
+  const previewRule = useMemo(
+    () => (previewUrl.trim() ? matchRule(previewUrl.trim(), rules) : null),
+    [previewUrl, rules],
+  );
 
-  useEffect(() => {
-    void loadState();
-  }, []);
+  function getRuleConflictLabel(ruleId: string): string | undefined {
+    const conflict = conflicts.find((item) => item.ruleId === ruleId);
+    return conflict ? conflictLabel(locale, conflict) : undefined;
+  }
 
   async function loadState() {
     const state = await getStorageState();
-    setRules(sortRules(state.rules));
+    rulesRef.current = state.rules;
+    settingsRef.current = state.settings;
+    setRules(state.rules);
     setSettings(state.settings);
   }
 
-  async function persistRules(nextRules: RoutingRule[], successMessage = "规则已保存。") {
+  useEffect(() => {
+    void loadState().catch((error) => {
+      setSaveState("error");
+      setMessage(errorLabel("zh-CN", error, "loadFailed"));
+    });
+    return () => {
+      if (saveTimerRef.current !== null)
+        window.clearTimeout(saveTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = locale;
+    document.title = translate(locale, "optionsTitle");
+  }, [locale]);
+
+  function showSavedMessage(successMessage: string) {
+    if (saveTimerRef.current !== null)
+      window.clearTimeout(saveTimerRef.current);
+    setSaveState("saved");
+    setMessage(successMessage);
+    saveTimerRef.current = window.setTimeout(() => setSaveState("idle"), 1400);
+  }
+
+  async function persistRules(
+    update: RoutingRule[] | ((current: RoutingRule[]) => RoutingRule[]),
+    successMessage = t("rulesSaved"),
+  ): Promise<boolean> {
+    const previousRules = rulesRef.current;
+    const nextRules =
+      typeof update === "function" ? update(previousRules) : update;
+    const operationId = ++saveOperationRef.current;
+    rulesRef.current = nextRules;
+    setRules(nextRules);
+    if (saveTimerRef.current !== null)
+      window.clearTimeout(saveTimerRef.current);
     setSaveState("saving");
 
     try {
-      await saveRules(nextRules);
-      setRules(sortRules(nextRules));
-      setSaveState("saved");
-      setMessage(successMessage);
-      window.setTimeout(() => setSaveState("idle"), 1400);
+      const write = writeQueueRef.current.then(() => saveRules(nextRules));
+      writeQueueRef.current = write.catch(() => undefined);
+      await write;
+      if (operationId === saveOperationRef.current)
+        showSavedMessage(successMessage);
+      return true;
     } catch (error) {
-      setSaveState("error");
-      setMessage(error instanceof Error ? error.message : "保存失败。");
+      try {
+        await writeQueueRef.current;
+        const storedRules = await getStorageState().then(
+          (state) => state.rules,
+        );
+        rulesRef.current = storedRules;
+        setRules(storedRules);
+      } catch {
+        if (rulesRef.current === nextRules) {
+          rulesRef.current = previousRules;
+          setRules(previousRules);
+        }
+      }
+      if (operationId === saveOperationRef.current) {
+        setSaveState("error");
+        setMessage(errorLabel(locale, error, "saveFailed"));
+      }
+      return false;
     }
   }
 
-  async function persistSettings(nextSettings: ExtensionSettings) {
+  async function persistSettings(
+    nextSettings: ExtensionSettings,
+  ): Promise<boolean> {
+    const previousSettings = settingsRef.current;
+    const operationId = ++saveOperationRef.current;
+    settingsRef.current = nextSettings;
     setSettings(nextSettings);
+    if (saveTimerRef.current !== null)
+      window.clearTimeout(saveTimerRef.current);
     setSaveState("saving");
 
     try {
-      await saveSettings(nextSettings);
-      setSaveState("saved");
-      setMessage("设置已保存。");
-      window.setTimeout(() => setSaveState("idle"), 1400);
+      const write = writeQueueRef.current.then(() =>
+        saveSettings(nextSettings),
+      );
+      writeQueueRef.current = write.catch(() => undefined);
+      await write;
+      if (operationId === saveOperationRef.current)
+        showSavedMessage(t("settingsSaved"));
+      return true;
     } catch (error) {
-      setSaveState("error");
-      setMessage(error instanceof Error ? error.message : "保存失败。");
+      try {
+        await writeQueueRef.current;
+        const storedSettings = await getStorageState().then(
+          (state) => state.settings,
+        );
+        settingsRef.current = storedSettings ?? previousSettings;
+        setSettings(storedSettings ?? previousSettings);
+      } catch {
+        if (settingsRef.current === nextSettings) {
+          settingsRef.current = previousSettings;
+          setSettings(previousSettings);
+        }
+      }
+      if (operationId === saveOperationRef.current) {
+        setSaveState("error");
+        setMessage(errorLabel(locale, error, "saveFailed"));
+      }
+      return false;
     }
   }
 
   function startNewRule() {
-    setEditingRule(createBlankRule());
+    const nextOrder =
+      Math.max(-1, ...rulesRef.current.map((rule) => rule.order)) + 1;
+    setEditingRule({ ...createBlankRule(), order: nextOrder });
   }
 
-  function updateEditingRule<K extends keyof RoutingRule>(key: K, value: RoutingRule[K]) {
-    setEditingRule((rule) => (rule ? { ...rule, [key]: value, updatedAt: Date.now() } : rule));
+  function updateEditingRule<K extends keyof RoutingRule>(
+    key: K,
+    value: RoutingRule[K],
+  ) {
+    setEditingRule((rule) =>
+      rule ? { ...rule, [key]: value, updatedAt: Date.now() } : rule,
+    );
   }
 
   async function saveEditingRule() {
@@ -117,17 +274,27 @@ export function OptionsPage() {
       return;
     }
 
-    const nextRules = rules.some((rule) => rule.id === editingRule.id)
-      ? rules.map((rule) => (rule.id === editingRule.id ? editingRule : rule))
-      : [...rules, editingRule];
+    const saved = await persistRules((current) => {
+      const nextRules = current.some((rule) => rule.id === editingRule.id)
+        ? current.map((rule) =>
+            rule.id === editingRule.id ? editingRule : rule,
+          )
+        : [...current, editingRule];
+      return applyGroupStyle(nextRules, editingRule);
+    });
 
-    await persistRules(nextRules);
-    setEditingRule(null);
+    if (saved) setEditingRule(null);
   }
 
   async function deleteRule(ruleId: string) {
-    const nextRules = rules.filter((rule) => rule.id !== ruleId);
-    await persistRules(nextRules, "规则已删除。");
+    const deletedRule =
+      rulesRef.current.find((rule) => rule.id === ruleId) ?? null;
+    const saved = await persistRules(
+      (current) => current.filter((rule) => rule.id !== ruleId),
+      t("ruleDeleted"),
+    );
+    if (saved && deletedRule)
+      setUndoState({ kind: "delete", rules: [deletedRule] });
 
     if (editingRule?.id === ruleId) {
       setEditingRule(null);
@@ -136,11 +303,53 @@ export function OptionsPage() {
 
   async function toggleRule(rule: RoutingRule, enabled: boolean) {
     await persistRules(
-      rules.map((item) =>
-        item.id === rule.id ? { ...item, enabled, updatedAt: Date.now() } : item
-      ),
-      enabled ? "规则已启用。" : "规则已禁用。"
+      (current) =>
+        current.map((item) =>
+          item.id === rule.id
+            ? { ...item, enabled, updatedAt: Date.now() }
+            : item,
+        ),
+      enabled ? t("ruleEnabled") : t("ruleDisabled"),
     );
+  }
+
+  async function undoRemove() {
+    if (!undoState) return;
+    if (
+      await persistRules(
+        (current) => [...current, ...undoState.rules],
+        t("rulesRestored"),
+      )
+    ) {
+      setUndoState(null);
+    }
+  }
+
+  async function clearRules() {
+    const currentRules = rulesRef.current;
+    if (currentRules.length === 0) return;
+    if (!window.confirm(t("confirmClearRules", { count: currentRules.length })))
+      return;
+
+    const saved = await persistRules(
+      [],
+      t("rulesCleared", { count: currentRules.length }),
+    );
+    if (saved) {
+      setUndoState({ kind: "clear", rules: currentRules });
+      setEditingRule(null);
+    }
+  }
+
+  async function moveRule(ruleId: string, direction: -1 | 1) {
+    await persistRules((current) => {
+      const ordered = [...current].sort((a, b) => a.order - b.order);
+      const index = ordered.findIndex((rule) => rule.id === ruleId);
+      const target = index + direction;
+      if (index < 0 || target < 0 || target >= ordered.length) return current;
+      [ordered[index], ordered[target]] = [ordered[target], ordered[index]];
+      return ordered.map((rule, order) => ({ ...rule, order }));
+    }, t("orderUpdated"));
   }
 
   function exportRules() {
@@ -150,7 +359,7 @@ export function OptionsPage() {
 
     const payload = exportRulesPayload(rules, settings);
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
-      type: "application/json"
+      type: "application/json",
     });
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
@@ -169,31 +378,77 @@ export function OptionsPage() {
 
     try {
       const imported = parseImportPayload(await file.text());
-      await persistRules([...rules, ...imported.rules], `已导入 ${imported.rules.length} 条规则。`);
+      const previousRules = rulesRef.current;
+      const previousSettings = settingsRef.current ?? settings;
+      const nextRules =
+        imported.mode === "replace"
+          ? imported.rules
+          : [...previousRules, ...imported.rules];
+      const nextSettings = { ...previousSettings, ...imported.settings };
+      const operationId = ++saveOperationRef.current;
+      rulesRef.current = nextRules;
+      settingsRef.current = nextSettings;
+      setRules(nextRules);
+      setSettings(nextSettings);
+      setSaveState("saving");
 
-      if (imported.settings) {
-        await persistSettings({ ...settings, ...imported.settings });
+      const write = writeQueueRef.current.then(() =>
+        saveStorageState({ rules: nextRules, settings: nextSettings }),
+      );
+      writeQueueRef.current = write.catch(() => undefined);
+
+      try {
+        await write;
+        if (operationId === saveOperationRef.current) {
+          showSavedMessage(
+            imported.mode === "replace"
+              ? t("importReplaced", { count: imported.rules.length })
+              : t("importAdded", { count: imported.rules.length }),
+          );
+        }
+      } catch (error) {
+        rulesRef.current = previousRules;
+        settingsRef.current = previousSettings;
+        setRules(previousRules);
+        setSettings(previousSettings);
+        throw error;
       }
     } catch (error) {
       setSaveState("error");
-      setMessage(error instanceof Error ? error.message : "导入失败。");
+      setMessage(errorLabel(locale, error, "importFailed"));
     } finally {
       event.currentTarget.value = "";
     }
   }
 
   if (!settings) {
-    return <main className="page-shell">Loading...</main>;
+    return <main className="page-shell">{message || t("loading")}</main>;
   }
 
   return (
     <main className="page-shell">
       <header className="page-header">
         <div>
-          <p className="eyebrow">Chrome Extension</p>
+          <p className="eyebrow">{t("chromeExtension")}</p>
           <h1>Auto Tab Router</h1>
         </div>
         <div className="header-actions">
+          <label className="language-field">
+            <span>{t("language")}</span>
+            <select
+              aria-label={t("language")}
+              onChange={(event) =>
+                void persistSettings({
+                  ...(settingsRef.current ?? settings),
+                  locale: event.currentTarget.value as Locale,
+                })
+              }
+              value={locale}
+            >
+              <option value="zh-CN">{t("chinese")}</option>
+              <option value="en">{t("english")}</option>
+            </select>
+          </label>
           <input
             accept="application/json"
             className="hidden-input"
@@ -201,57 +456,117 @@ export function OptionsPage() {
             ref={fileInputRef}
             type="file"
           />
-          <button className="secondary-button" onClick={() => fileInputRef.current?.click()} type="button">
+          <button
+            className="secondary-button"
+            onClick={() => fileInputRef.current?.click()}
+            type="button"
+          >
             <FileInput size={16} />
-            导入规则
+            {t("importRules")}
           </button>
-          <button className="secondary-button" onClick={exportRules} type="button">
+          <button
+            className="secondary-button"
+            onClick={exportRules}
+            type="button"
+          >
             <Download size={16} />
-            导出规则
+            {t("exportRules")}
           </button>
-          <button className="primary-button" onClick={startNewRule} type="button">
+          <button
+            className="primary-button"
+            onClick={startNewRule}
+            type="button"
+          >
             <Plus size={16} />
-            新增规则
+            {t("newRule")}
+          </button>
+          <button
+            className="danger-button"
+            disabled={rules.length === 0}
+            onClick={() => void clearRules()}
+            type="button"
+          >
+            <Trash2 size={16} />
+            {t("clearRules")}
           </button>
         </div>
       </header>
 
-      <section className="settings-grid" aria-label="Global settings">
+      <section className="settings-grid" aria-label={t("globalSettings")}>
         <ToggleField
           checked={settings.enabled}
-          label="启用扩展"
-          onChange={(value) => void persistSettings({ ...settings, enabled: value })}
+          label={t("enableExtension")}
+          onChange={(value) =>
+            void persistSettings({
+              ...(settingsRef.current ?? settings),
+              enabled: value,
+            })
+          }
         />
         <ToggleField
           checked={settings.ignorePinnedTabs}
-          label="忽略 pinned tabs"
-          onChange={(value) => void persistSettings({ ...settings, ignorePinnedTabs: value })}
+          label={t("ignorePinnedTabs")}
+          onChange={(value) =>
+            void persistSettings({
+              ...(settingsRef.current ?? settings),
+              ignorePinnedTabs: value,
+            })
+          }
         />
         <ToggleField
           checked={settings.moveExistingGroupedTabs}
-          label="移动已分组 tabs"
-          onChange={(value) => void persistSettings({ ...settings, moveExistingGroupedTabs: value })}
+          label={t("moveGroupedTabs")}
+          onChange={(value) =>
+            void persistSettings({
+              ...(settingsRef.current ?? settings),
+              moveExistingGroupedTabs: value,
+            })
+          }
         />
         <ToggleField
           checked={settings.autoCollapseGroups}
-          label="总是折叠分组"
-          onChange={(value) => void persistSettings({ ...settings, autoCollapseGroups: value })}
+          label={t("alwaysCollapseGroups")}
+          onChange={(value) =>
+            void persistSettings({
+              ...(settingsRef.current ?? settings),
+              autoCollapseGroups: value,
+            })
+          }
         />
         <ToggleField
           checked={settings.debugMode}
-          label="Debug 日志"
-          onChange={(value) => void persistSettings({ ...settings, debugMode: value })}
+          label={t("debugLogs")}
+          onChange={(value) =>
+            void persistSettings({
+              ...(settingsRef.current ?? settings),
+              debugMode: value,
+            })
+          }
+        />
+        <ToggleField
+          checked={settings.ignoreInternalPages}
+          label={t("ignoreInternalPages")}
+          onChange={(value) =>
+            void persistSettings({
+              ...(settingsRef.current ?? settings),
+              ignoreInternalPages: value,
+            })
+          }
         />
         <label className="number-field">
-          <span>Debounce ms</span>
+          <span>{t("debounceDelay")}</span>
           <input
             min={0}
-            onChange={(event) =>
-              void persistSettings({
-                ...settings,
-                debounceMs: Number(event.currentTarget.value)
-              })
-            }
+            max={MAX_DEBOUNCE_MS}
+            onChange={(event) => {
+              const nextSettings = {
+                ...(settingsRef.current ?? settings),
+                debounceMs: Number(event.currentTarget.value),
+              };
+              settingsRef.current = nextSettings;
+              setSettings(nextSettings);
+            }}
+            onBlur={() => void persistSettings(settingsRef.current ?? settings)}
             step={50}
             type="number"
             value={settings.debounceMs}
@@ -266,11 +581,71 @@ export function OptionsPage() {
         </p>
       )}
 
+      <section className="tools-panel" aria-label={t("ruleList")}>
+        <label className="search-field">
+          <Search size={16} />
+          <input
+            onChange={(event) => setSearchQuery(event.currentTarget.value)}
+            placeholder={t("searchPlaceholder")}
+            type="search"
+            value={searchQuery}
+          />
+        </label>
+        <label className="preview-field">
+          <span>{t("testUrl")}</span>
+          <input
+            onChange={(event) => setPreviewUrl(event.currentTarget.value)}
+            placeholder="https://example.com/path"
+            type="url"
+            value={previewUrl}
+          />
+          <strong>
+            {previewUrl
+              ? previewRule
+                ? t("matchedRule", {
+                    name: previewRule.name,
+                    group: previewRule.groupName,
+                  })
+                : t("noMatch")
+              : ""}
+          </strong>
+        </label>
+      </section>
+
+      {conflicts.length > 0 && (
+        <p className="conflict-summary">
+          <AlertTriangle size={16} />
+          {t("conflictSummary", { count: conflicts.length })}
+        </p>
+      )}
+
+      {undoState && (
+        <button
+          className="undo-button"
+          onClick={() => void undoRemove()}
+          type="button"
+        >
+          <Undo2 size={15} />
+          {undoState.kind === "delete"
+            ? t("undoDelete", { name: undoState.rules[0]?.name ?? "" })
+            : t("undoClear", { count: undoState.rules.length })}
+        </button>
+      )}
+
       <section className="content-layout">
         <div className="rules-panel">
           <div className="section-header">
-            <h2>规则列表</h2>
-            <span>{groupedRules.length} groups / {rules.length} total</span>
+            <h2>{t("ruleList")}</h2>
+            <span>
+              {t("ruleStats", {
+                groups: groupedRules.length,
+                visible: filteredRules.length,
+                total:
+                  filteredRules.length !== rules.length
+                    ? t("ofTotal", { count: rules.length })
+                    : "",
+              })}
+            </span>
           </div>
           <div className="grouped-rules">
             {groupedRules.map((group) => (
@@ -278,15 +653,25 @@ export function OptionsPage() {
                 <header className="rule-group-header">
                   <div>
                     <h3>{group.groupName}</h3>
-                    <span>{group.enabledCount} enabled / {group.rules.length} rules</span>
+                    <span>
+                      {t("groupStats", {
+                        enabled: group.enabledCount,
+                        total: group.rules.length,
+                      })}
+                    </span>
                   </div>
-                  <div className="group-colors" aria-label={`${group.groupName} colors`}>
-                    {Array.from(new Set(group.rules.map((rule) => rule.color))).map((color) => (
+                  <div
+                    className="group-colors"
+                    aria-label={`${group.groupName} ${t("color")}`}
+                  >
+                    {Array.from(
+                      new Set(group.rules.map((rule) => rule.color)),
+                    ).map((color) => (
                       <span
-                        aria-label={color}
+                        aria-label={colorLabel(locale, color)}
                         className={`group-color-dot color-${color}`}
                         key={color}
-                        title={color}
+                        title={colorLabel(locale, color)}
                       />
                     ))}
                   </div>
@@ -304,13 +689,13 @@ export function OptionsPage() {
                     </colgroup>
                     <thead>
                       <tr>
-                        <th>启用</th>
-                        <th>规则名</th>
-                        <th>匹配方式</th>
-                        <th>匹配内容</th>
-                        <th>颜色</th>
-                        <th>优先级</th>
-                        <th>操作</th>
+                        <th>{t("enabled")}</th>
+                        <th>{t("ruleName")}</th>
+                        <th>{t("matchType")}</th>
+                        <th>{t("pattern")}</th>
+                        <th>{t("color")}</th>
+                        <th>{t("priority")}</th>
+                        <th>{t("actions")}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -319,21 +704,59 @@ export function OptionsPage() {
                           <td>
                             <input
                               checked={rule.enabled}
-                              onChange={(event) => void toggleRule(rule, event.currentTarget.checked)}
+                              onChange={(event) =>
+                                void toggleRule(
+                                  rule,
+                                  event.currentTarget.checked,
+                                )
+                              }
                               type="checkbox"
                             />
                           </td>
-                          <td>{rule.name}</td>
-                          <td>{rule.matchType}</td>
+                          <td>
+                            <span className="rule-name">
+                              {rule.name}
+                              {conflicts.some(
+                                (conflict) => conflict.ruleId === rule.id,
+                              ) && (
+                                <AlertTriangle
+                                  aria-label={getRuleConflictLabel(rule.id)}
+                                  className="conflict-icon"
+                                  size={14}
+                                />
+                              )}
+                            </span>
+                          </td>
+                          <td>{matchTypeLabel(locale, rule.matchType)}</td>
                           <td className="mono-cell">{rule.pattern}</td>
                           <td>
-                            <span className={`color-chip color-${rule.color}`}>{rule.color}</span>
+                            <span className={`color-chip color-${rule.color}`}>
+                              {colorLabel(locale, rule.color)}
+                            </span>
                           </td>
                           <td>{rule.priority}</td>
                           <td>
                             <div className="row-actions">
                               <button
-                                aria-label={`Edit ${rule.name}`}
+                                aria-label={t("moveUp", { name: rule.name })}
+                                className="icon-button"
+                                onClick={() => void moveRule(rule.id, -1)}
+                                title={t("earlierMatch")}
+                                type="button"
+                              >
+                                <ArrowUp size={14} />
+                              </button>
+                              <button
+                                aria-label={t("moveDown", { name: rule.name })}
+                                className="icon-button"
+                                onClick={() => void moveRule(rule.id, 1)}
+                                title={t("laterMatch")}
+                                type="button"
+                              >
+                                <ArrowDown size={14} />
+                              </button>
+                              <button
+                                aria-label={t("edit", { name: rule.name })}
                                 className="icon-button"
                                 onClick={() => setEditingRule(cloneRule(rule))}
                                 type="button"
@@ -341,7 +764,7 @@ export function OptionsPage() {
                                 <Pencil size={15} />
                               </button>
                               <button
-                                aria-label={`Delete ${rule.name}`}
+                                aria-label={t("delete", { name: rule.name })}
                                 className="icon-button danger"
                                 onClick={() => void deleteRule(rule.id)}
                                 type="button"
@@ -359,7 +782,7 @@ export function OptionsPage() {
             ))}
             {groupedRules.length === 0 && (
               <div className="empty-rules">
-                <p>还没有规则。</p>
+                <p>{t("noRules")}</p>
               </div>
             )}
           </div>
@@ -367,19 +790,22 @@ export function OptionsPage() {
 
         <aside className="editor-panel">
           <div className="section-header">
-            <h2>{editingRule ? "编辑规则" : "规则详情"}</h2>
+            <h2>{editingRule ? t("editRule") : t("ruleDetails")}</h2>
           </div>
           {editingRule ? (
             <RuleEditor
+              key={editingRule.id}
+              groupOptions={groupOptions}
               rule={editingRule}
               validationError={validationError}
               onCancel={() => setEditingRule(null)}
               onSave={() => void saveEditingRule()}
               onUpdate={updateEditingRule}
+              locale={locale}
             />
           ) : (
             <div className="empty-editor">
-              <p>选择一条规则，或新建规则。</p>
+              <p>{t("selectRule")}</p>
             </div>
           )}
         </aside>
@@ -407,17 +833,53 @@ function ToggleField(props: {
 
 function RuleEditor(props: {
   rule: RoutingRule;
+  groupOptions: GroupOption[];
+  locale: Locale;
   validationError: string | null;
   onCancel: () => void;
   onSave: () => void;
-  onUpdate: <K extends keyof RoutingRule>(key: K, value: RoutingRule[K]) => void;
+  onUpdate: <K extends keyof RoutingRule>(
+    key: K,
+    value: RoutingRule[K],
+  ) => void;
 }) {
-  const { rule, validationError, onCancel, onSave, onUpdate } = props;
+  const {
+    rule,
+    groupOptions,
+    locale,
+    validationError,
+    onCancel,
+    onSave,
+    onUpdate,
+  } = props;
+  const t = (key: string, variables?: Record<string, string | number>) =>
+    translate(locale, key, variables);
+  const initialGroupExists = groupOptions.some(
+    (option) => option.name === rule.groupName.trim(),
+  );
+  const [groupMode, setGroupMode] = useState<"existing" | "new">(
+    initialGroupExists ? "existing" : "new",
+  );
+
+  function selectGroup(value: string) {
+    if (value === "__new__") {
+      setGroupMode("new");
+      onUpdate("groupName", "");
+      return;
+    }
+
+    const option = groupOptions.find((group) => group.name === value);
+    if (!option) return;
+    setGroupMode("existing");
+    onUpdate("groupName", option.name);
+    onUpdate("color", option.color);
+    onUpdate("collapse", option.collapse);
+  }
 
   return (
     <div className="editor-form">
       <label>
-        <span>规则名称</span>
+        <span>{t("ruleName")}</span>
         <input
           onChange={(event) => onUpdate("name", event.currentTarget.value)}
           value={rule.name}
@@ -429,23 +891,25 @@ function RuleEditor(props: {
           onChange={(event) => onUpdate("enabled", event.currentTarget.checked)}
           type="checkbox"
         />
-        <span>启用规则</span>
+        <span>{t("enableRule")}</span>
       </label>
       <label>
-        <span>匹配类型</span>
+        <span>{t("matchType")}</span>
         <select
-          onChange={(event) => onUpdate("matchType", event.currentTarget.value as MatchType)}
+          onChange={(event) =>
+            onUpdate("matchType", event.currentTarget.value as MatchType)
+          }
           value={rule.matchType}
         >
           {MATCH_TYPES.map((type) => (
             <option key={type} value={type}>
-              {type}
+              {matchTypeLabel(locale, type)}
             </option>
           ))}
         </select>
       </label>
       <label>
-        <span>匹配内容</span>
+        <span>{t("pattern")}</span>
         <input
           onChange={(event) => onUpdate("pattern", event.currentTarget.value)}
           placeholder="github.com"
@@ -453,22 +917,50 @@ function RuleEditor(props: {
         />
       </label>
       <label>
-        <span>分组名称</span>
-        <input
-          onChange={(event) => onUpdate("groupName", event.currentTarget.value)}
-          placeholder="开发"
-          value={rule.groupName}
-        />
-      </label>
-      <label>
-        <span>标签组颜色</span>
+        <span>{t("groupName")}</span>
         <select
-          onChange={(event) => onUpdate("color", event.currentTarget.value as GroupColor)}
+          onChange={(event) => selectGroup(event.currentTarget.value)}
+          value={groupMode === "existing" ? rule.groupName.trim() : "__new__"}
+        >
+          {groupOptions.map((option) => (
+            <option key={option.name} value={option.name}>
+              {t("existingGroupOption", {
+                name: option.name,
+                count: option.ruleCount,
+              })}
+            </option>
+          ))}
+          <option value="__new__">{t("createNewGroup")}</option>
+        </select>
+      </label>
+      {groupMode === "new" && (
+        <label className="new-group-field">
+          <span>{t("newGroupName")}</span>
+          <input
+            autoFocus
+            onChange={(event) =>
+              onUpdate("groupName", event.currentTarget.value)
+            }
+            placeholder={t("newGroupPlaceholder")}
+            value={rule.groupName}
+          />
+        </label>
+      )}
+      <p className="field-help">
+        {groupMode === "existing" ? t("existingGroupHelp") : t("newGroupHelp")}
+      </p>
+      <label>
+        <span>{t("groupColor")}</span>
+        <select
+          disabled={groupMode === "existing"}
+          onChange={(event) =>
+            onUpdate("color", event.currentTarget.value as GroupColor)
+          }
           value={rule.color}
         >
           {GROUP_COLORS.map((color) => (
             <option key={color} value={color}>
-              {color}
+              {colorLabel(locale, color)}
             </option>
           ))}
         </select>
@@ -476,15 +968,20 @@ function RuleEditor(props: {
       <label className="toggle-field inline">
         <input
           checked={rule.collapse}
-          onChange={(event) => onUpdate("collapse", event.currentTarget.checked)}
+          disabled={groupMode === "existing"}
+          onChange={(event) =>
+            onUpdate("collapse", event.currentTarget.checked)
+          }
           type="checkbox"
         />
-        <span>自动折叠</span>
+        <span>{t("autoCollapse")}</span>
       </label>
       <label>
-        <span>优先级</span>
+        <span>{t("priority")}</span>
         <input
-          onChange={(event) => onUpdate("priority", Number(event.currentTarget.value))}
+          onChange={(event) =>
+            onUpdate("priority", Number(event.currentTarget.value))
+          }
           type="number"
           value={rule.priority}
         />
@@ -495,7 +992,7 @@ function RuleEditor(props: {
       <div className="editor-actions">
         <button className="secondary-button" onClick={onCancel} type="button">
           <X size={16} />
-          取消
+          {t("cancel")}
         </button>
         <button
           className="primary-button"
@@ -504,7 +1001,7 @@ function RuleEditor(props: {
           type="button"
         >
           <Save size={16} />
-          保存
+          {t("save")}
         </button>
       </div>
     </div>

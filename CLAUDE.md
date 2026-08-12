@@ -37,7 +37,12 @@ Useful options:
 - `--profile Default` for a Chrome profile name
 - `--history /path/to/History` for a copied or non-default browser history database
 - `--limit 80` to cap generated rules
+- `--merge-existing --consolidate-existing` to replace scattered baseline groups with the compact taxonomy
 
-Privacy rule: keep history analysis local. Do not print or summarize raw browsing history, full URLs, page titles, or sensitive domains unless explicitly requested. In normal responses, mention only aggregate counts and the generated file path.
+Never create a group from a page title, site name, or individual domain. Use the
+finite taxonomy in the script and send uncertain sites to `其他常用`. Check the
+group and one-rule-group counts before presenting the result.
+
+Privacy rule: keep history analysis local. Do not print or summarize raw browsing history, full URLs, page titles, or sensitive domains unless explicitly requested. In normal responses, mention only aggregate counts, including group counts, and the generated file path.
 
 The generated `suggested-tab-rules.json` can be imported from the extension options page with the "导入规则" button.

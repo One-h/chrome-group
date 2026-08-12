@@ -7,8 +7,12 @@ Auto Tab Router 是一个 Chrome 扩展，用规则把标签页自动移动到�
 - 根据 URL 规则自动归类标签页
 - 支持 Chrome 原生 Tab Group 名称、颜色和折叠状态
 - 支持规则启用/禁用、优先级排序和导入导出
+- 支持中文/English 切换，语言设置在选项页和弹窗间同步
+- 支持一键清空全部规则，并可立即撤销
+- 支持显式匹配顺序、规则搜索、冲突提示和 URL 命中预览
 - 支持全局开关、忽略 pinned tabs、移动已分组 tabs、调试日志等设置
 - 选项页按分组名分类展示规则，便于维护大量规则
+- URL 不再匹配时，只会自动移出本扩展曾管理的分组，不影响手动分组
 
 ## 开发
 
@@ -74,9 +78,13 @@ skills/generate-chrome-group-rules
 
 它可以读取本机 Chrome 浏览历史，统计常访问域名，推断适合自己的分组名称和颜色，并生成 Auto Tab Router 可导入的规则 JSON。脚本会先把 Chrome History SQLite 数据库复制到临时目录再读取，不会直接修改浏览器数据。
 
+生成器使用有限的紧凑分类体系，不会用网页标题、站点名或域名临时创建新分组；无法确定分类的站点统一进入「其他常用」。输出摘要会显示分组数和仅含一条规则的分组数，方便检查规则是否过于零散。
+
 直接运行：
 
 ```bash
+python3 -m pip install -r skills/generate-chrome-group-rules/requirements.txt
+
 python3 skills/generate-chrome-group-rules/scripts/chrome_history_to_rules.py \
   --days 90 \
   --min-visits 5 \
@@ -93,6 +101,7 @@ python3 skills/generate-chrome-group-rules/scripts/chrome_history_to_rules.py \
 - `--history /path/to/History`: 手动指定 Chrome/Chromium History 数据库
 - `--existing-rules auto-tab-router-history-import.json`: 跳过已有规则中的域名
 - `--output suggested-tab-rules.json`: 输出可导入的规则文件
+- `--merge-existing --consolidate-existing`: 将已有规则和新规则一起重新归入紧凑分类，并生成全量替换文件
 
 生成后，在扩展选项页点击「导入规则」，选择 `suggested-tab-rules.json` 即可。
 

@@ -1,4 +1,4 @@
 interface:
   display_name: "Generate Chrome Group Rules"
-  short_description: "Analyze Chrome history into tab group rules"
-  default_prompt: "Use $generate-chrome-group-rules to analyze Chrome browsing history and generate tab grouping rules."
+  short_description: "Generate compact groups from Chrome history"
+  default_prompt: "Use $generate-chrome-group-rules to analyze local Chrome history and generate a compact set of tab grouping rules."

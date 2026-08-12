@@ -4,5 +4,6 @@ export {
   getStorageState,
   initializeStorage,
   saveRules,
-  saveSettings
+  saveSettings,
+  saveStorageState,
 } from "../shared/storage";

@@ -19,7 +19,9 @@ export function getHostname(url: string): string | null {
 
 export function shouldIgnoreUrl(url: string): boolean {
   const normalizedUrl = url.trim().toLowerCase();
-  return INTERNAL_URL_PREFIXES.some((prefix) => normalizedUrl.startsWith(prefix));
+  return INTERNAL_URL_PREFIXES.some((prefix) =>
+    normalizedUrl.startsWith(prefix),
+  );
 }
 
 export function safeNumber(value: unknown, fallback: number): number {
