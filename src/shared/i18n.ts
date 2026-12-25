@@ -1,6 +1,53 @@
 import type { GroupColor, Locale, MatchType, RuleConflict } from "./types";
 
 const zhCN: Record<string, string> = {
+  rules: "规则管理",
+  general: "常规设置",
+  theme: "主题",
+  system: "跟随系统",
+  light: "浅色",
+  dark: "深色",
+  appearance: "外观与语言",
+  shortcut: "键盘快捷键",
+  shortcuts: "管理快捷键",
+  unassigned: "未分配",
+  danger: "危险操作",
+  dangerHelp: "删除所有分组规则，保留常规设置。",
+  rename: "重命名分组",
+  merge: "确认合并",
+  mergeHint: "已有同名分组。合并后将沿用目标分组的颜色和折叠设置。",
+  sync: "颜色与折叠设置会同步到此组全部 {count} 条规则。",
+  groupSwitch: "启用整个分组 {name}",
+  groupStyle: "编辑分组 {name}",
+  defaultCollapse: "默认折叠",
+  presets: "添加预设",
+  presetsHint: "可多选。跳过匹配类型和内容相同的规则，保留已有分组样式。",
+  add: "添加所选",
+  added: "新增 {count} 条规则",
+  clearSearch: "清除搜索",
+  noResults: "没有找到规则",
+  emptyHint: "新建一条规则，或从常用网站预设开始。",
+  undo: "撤销",
+  running: "运行中",
+  paused: "已暂停",
+  current: "当前标签页",
+  matched: "匹配到 {name}",
+  noRule: "此网站还没有匹配规则",
+  unsupported: "打开普通网页即可添加规则",
+  quickAdd: "为此域名添加规则",
+  saveRoute: "保存并归组",
+  savedOnly: "已保存规则，当前标签页未移动",
+  savedRoute: "已保存规则并归组",
+  window: "当前窗口",
+  noGroups: "此窗口还没有分组",
+  collapseAll: "全部折叠",
+  expandAll: "全部展开",
+  allWindows: "整理全部窗口",
+  counts:
+    "归组 {groupedCount} 个标签页 · 移出 {ungroupedCount} 个 · 涉及 {groupCount} 个目标组",
+  chooseGroup: "选择分组",
+  toggleRule: "启用规则 {name}",
+  close: "关闭",
   chromeExtension: "Chrome 扩展",
   language: "语言",
   chinese: "中文",
@@ -98,6 +145,55 @@ const zhCN: Record<string, string> = {
 };
 
 const en: Record<string, string> = {
+  rules: "Rules",
+  general: "General",
+  theme: "Theme",
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+  appearance: "Appearance & language",
+  shortcut: "Keyboard shortcut",
+  shortcuts: "Manage shortcuts",
+  unassigned: "Unassigned",
+  danger: "Danger zone",
+  dangerHelp: "Remove all routing rules and keep your settings.",
+  rename: "Rename group",
+  merge: "Merge groups",
+  mergeHint:
+    "This group exists. Merging will use its color and collapse settings.",
+  sync: "Color and collapse settings apply to all rules in this group ({count}).",
+  groupSwitch: "Enable all rules in {name}",
+  groupStyle: "Edit group {name}",
+  defaultCollapse: "Collapse by default",
+  presets: "Add presets",
+  presetsHint:
+    "Select one or more packs. Existing matches and group styles are preserved.",
+  add: "Add selected",
+  added: "Rules added · {count}",
+  clearSearch: "Clear search",
+  noResults: "No results",
+  emptyHint: "Create a rule or start with a preset for popular sites.",
+  undo: "Undo",
+  running: "Active",
+  paused: "Paused",
+  current: "Current tab",
+  matched: "Matched {name}",
+  noRule: "No matching rule for this site",
+  unsupported: "Open a website to add a rule",
+  quickAdd: "Add domain rule",
+  saveRoute: "Save & group",
+  savedOnly: "Rule saved. Tab could not be moved.",
+  savedRoute: "Rule saved and tab grouped",
+  window: "Current window",
+  noGroups: "No groups in this window",
+  collapseAll: "Collapse all",
+  expandAll: "Expand all",
+  allWindows: "Organize all windows",
+  counts:
+    "Moved {groupedCount} · Ungrouped {ungroupedCount} · Target groups {groupCount}",
+  chooseGroup: "Choose group",
+  toggleRule: "Enable rule {name}",
+  close: "Close",
   chromeExtension: "Chrome Extension",
   language: "Language",
   chinese: "Chinese",
@@ -126,7 +222,7 @@ const en: Record<string, string> = {
   ruleList: "Rules",
   ruleStats: "{groups} groups / {visible}{total} rules",
   ofTotal: " of {count}",
-  groupStats: "{enabled} enabled / {total} rules",
+  groupStats: "{enabled} of {total} enabled",
   enabled: "Enabled",
   ruleName: "Rule name",
   matchType: "Match type",
@@ -212,6 +308,14 @@ export function translate(
   key: string,
   variables: Record<string, string | number> = {},
 ): string {
+  if (locale === "en" && key === "ruleCount" && variables.count === 1)
+    return "1 rule";
+  if (locale === "en" && key === "ruleStats") {
+    const groups = variables.groups === 1 ? "group" : "groups";
+    const rules =
+      variables.visible === 1 && !variables.total ? "rule" : "rules";
+    return `${variables.groups} ${groups} / ${variables.visible}${variables.total} ${rules}`;
+  }
   const template = dictionaries[locale][key] ?? dictionaries.en[key] ?? key;
   return template.replace(/\{(\w+)\}/g, (_match, name: string) =>
     String(variables[name] ?? `{${name}}`),
@@ -272,4 +376,9 @@ export function conflictLabel(locale: Locale, conflict: RuleConflict): string {
       : "groupStyleConflict",
     { detail: conflict.detail },
   );
+}
+
+export function translator(locale: Locale) {
+  return (key: string, variables?: Record<string, string | number>) =>
+    translate(locale, key, variables);
 }

@@ -115,3 +115,17 @@ describe("rule import and export", () => {
     expect(result.mode).toBe("replace");
   });
 });
+it("keeps explicit themes and supports legacy settings", () => {
+  for (const theme of ["dark", "light", "system", undefined, "unknown"]) {
+    const settings = parseImportPayload(
+      JSON.stringify({
+        version: 1,
+        rules: [],
+        settings: { locale: "en", theme },
+      }),
+    ).settings;
+    expect(settings?.theme).toBe(
+      theme === "dark" || theme === "light" ? theme : "system",
+    );
+  }
+});

@@ -30,6 +30,7 @@ export interface RoutingRule {
 }
 
 export interface ExtensionSettings {
+  theme: "system" | "light" | "dark";
   locale: Locale;
   enabled: boolean;
   autoCollapseGroups: boolean;
@@ -56,7 +57,10 @@ export interface ExportPayload {
 }
 
 export type RuntimeMessage =
-  { type: "ROUTE_CURRENT_WINDOW" } | { type: "GET_STATUS" };
+  | { type: "ROUTE_CURRENT_WINDOW" }
+  | { type: "ROUTE_ALL_WINDOWS" }
+  | { type: "ROUTE_TAB"; tabId: number }
+  | { type: "GET_STATUS" };
 
 export interface RuntimeStatus {
   enabled: boolean;

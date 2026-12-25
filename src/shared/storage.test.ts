@@ -29,7 +29,11 @@ describe("storage normalization", () => {
     expect(await getRules()).toMatchObject([
       { id: "legacy", order: 0, groupName: "Legacy" },
     ]);
-    expect(await getSettings()).toMatchObject({ enabled: true, debounceMs: 0 });
+    expect(await getSettings()).toMatchObject({
+      theme: "system",
+      enabled: true,
+      debounceMs: 0,
+    });
   });
 
   it("writes only when initialization needs a migration", async () => {

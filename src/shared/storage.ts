@@ -53,6 +53,10 @@ export async function getSettings(): Promise<ExtensionSettings> {
   };
 
   return {
+    theme:
+      settings.theme === "light" || settings.theme === "dark"
+        ? settings.theme
+        : "system",
     locale:
       settings.locale === "en" || settings.locale === "zh-CN"
         ? settings.locale

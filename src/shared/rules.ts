@@ -1,4 +1,5 @@
 import type { RoutingRule, RuleConflict } from "./types";
+import { normalizeDomain } from "./utils";
 import { GROUP_COLORS, MATCH_TYPES } from "./constants";
 
 export interface GroupOption {
@@ -146,19 +147,39 @@ export function applyGroupStyle(
   );
 }
 
+export function matchKey(rule: Pick<RoutingRule, "matchType" | "pattern">) {
+  const pattern =
+    rule.matchType === "domain" || rule.matchType === "domain_suffix"
+      ? normalizeDomain(rule.pattern)
+      : rule.pattern.trim();
+  return rule.matchType + ":" + pattern;
+}
+
+export function renameGroup(rules: RoutingRule[], from: string, to: string) {
+  const name = normalizeGroupName(to);
+  const target = rules.find((rule) => rule.groupName === name);
+  if (!name || name === from) return rules;
+  return rules.map((rule) =>
+    rule.groupName === from
+      ? {
+          ...rule,
+          groupName: name,
+          color: target?.color ?? rule.color,
+          collapse: target?.collapse ?? rule.collapse,
+          updatedAt: Date.now(),
+        }
+      : rule,
+  );
+}
+
 export function findRuleConflicts(rules: RoutingRule[]): RuleConflict[] {
   const conflicts: RuleConflict[] = [];
   const matchOwners = new Map<string, RoutingRule>();
   const groupStyles = new Map<string, RoutingRule>();
 
   for (const rule of rules) {
-    const normalizedPattern = ["domain", "domain_suffix"].includes(
-      rule.matchType,
-    )
-      ? rule.pattern.trim().toLowerCase()
-      : rule.pattern.trim();
-    const matchKey = `${rule.matchType}:${normalizedPattern}`;
-    const existingMatch = matchOwners.get(matchKey);
+    const key = matchKey(rule);
+    const existingMatch = matchOwners.get(key);
 
     if (existingMatch) {
       conflicts.push({
@@ -167,7 +188,7 @@ export function findRuleConflicts(rules: RoutingRule[]): RuleConflict[] {
         detail: existingMatch.name,
       });
     } else if (rule.pattern.trim()) {
-      matchOwners.set(matchKey, rule);
+      matchOwners.set(key, rule);
     }
 
     const groupName = normalizeGroupName(rule.groupName);
