@@ -16,11 +16,12 @@ export async function routeTab(
   tabId: number,
   routingState?: RoutingState,
   windowContext?: { windowId: number; groups: GroupLookup },
-): Promise<void> {
+  options: { force?: boolean } = {},
+): Promise<{ groupId: number; moved: boolean } | "ungrouped" | void> {
   try {
     const { settings, rules } = routingState ?? (await getRoutingState());
 
-    if (!settings.enabled) {
+    if (!settings.enabled && !options.force) {
       return;
     }
 
@@ -52,7 +53,8 @@ export async function routeTab(
     if (!matchedRule) {
       managedTab ??= await getManagedTab(tabId);
 
-      if (managedTab && currentTab.groupId === managedTab.groupId) {
+      const removed = managedTab && currentTab.groupId === managedTab.groupId;
+      if (removed) {
         await chrome.tabs.ungroup(tabId);
       }
 
@@ -60,7 +62,7 @@ export async function routeTab(
         await forgetManagedTab(tabId);
       }
 
-      return;
+      return removed ? "ungrouped" : undefined;
     }
 
     if (typeof currentTab.windowId !== "number") {
@@ -90,32 +92,43 @@ export async function routeTab(
         matchedRule,
       });
     }
+    if (groupId != null)
+      return { groupId, moved: groupId !== currentTab.groupId };
   } catch (error) {
     console.warn("[Auto Tab Router] Failed to route tab", error);
   }
 }
 
-export async function routeCurrentWindow(): Promise<void> {
-  try {
-    const [tabs, routingState] = await Promise.all([
-      chrome.tabs.query({ lastFocusedWindow: true }),
-      getRoutingState(),
-    ]);
-    const windowId = tabs.find(
-      (tab) => typeof tab.windowId === "number",
-    )?.windowId;
-    if (typeof windowId !== "number") return;
-    const windowContext = {
-      windowId,
-      groups: await getGroupsByTitle(windowId),
-    };
-
-    for (const tab of tabs) {
-      if (typeof tab.id === "number") {
-        await routeTab(tab.id, routingState, windowContext);
-      }
+export async function routeCurrentWindow(allWindows = false) {
+  const [tabs, state] = await Promise.all([
+    chrome.tabs.query(allWindows ? {} : { lastFocusedWindow: true }),
+    getRoutingState(),
+  ]);
+  const windows = new Map<number, GroupLookup>();
+  const destinations = new Set<number>();
+  let groupedCount = 0,
+    ungroupedCount = 0;
+  for (const { id, windowId, groupId } of tabs) {
+    if (typeof id !== "number" || typeof windowId !== "number") continue;
+    const groups = windows.get(windowId) ?? (await getGroupsByTitle(windowId));
+    windows.set(windowId, groups);
+    const result = await routeTab(
+      id,
+      state,
+      { windowId, groups },
+      { force: true },
+    );
+    if (!result || (result !== "ungrouped" && !result.moved)) continue;
+    // Moving the last tab destroys its old group. Look it up again if needed.
+    if (groupId !== chrome.tabGroups.TAB_GROUP_ID_NONE) {
+      for (const [name, group] of groups)
+        if (group.id === groupId) groups.delete(name);
     }
-  } catch (error) {
-    console.warn("[Auto Tab Router] Failed to route current window", error);
+    if (result === "ungrouped") ungroupedCount++;
+    else {
+      groupedCount++;
+      destinations.add(result.groupId);
+    }
   }
+  return { groupedCount, ungroupedCount, groupCount: destinations.size };
 }

@@ -156,8 +156,14 @@ function normalizeImportedRule(
 function normalizeImportedSettings(
   inputSettings: Partial<ExtensionSettings>,
 ): Partial<ExtensionSettings> {
-  const settings: Partial<ExtensionSettings> = {};
+  const settings: Partial<ExtensionSettings> = { theme: "system" };
 
+  if (
+    inputSettings.theme === "light" ||
+    inputSettings.theme === "dark" ||
+    inputSettings.theme === "system"
+  )
+    settings.theme = inputSettings.theme;
   if (inputSettings.locale === "zh-CN" || inputSettings.locale === "en") {
     settings.locale = inputSettings.locale;
   }

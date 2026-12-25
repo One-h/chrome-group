@@ -1,141 +1,106 @@
-* {
-  box-sizing: border-box;
-}
-
 body {
-  margin: 0;
-  min-width: 320px;
-  color: #18212f;
-  background: #f6f7f9;
-  font-family:
-    Inter,
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "Segoe UI",
-    sans-serif;
+  width: 360px;
+  overflow-wrap: anywhere;
 }
-
-button,
-input,
-select {
-  font: inherit;
+main {
+  padding: 16px 16px 8px;
 }
-
-.popup-shell {
-  width: 320px;
-  padding: 18px;
+header {
+  gap: var(--space-3);
 }
-
-.popup-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 18px;
-}
-
-.popup-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-}
-
-.popup-language {
-  min-height: 30px;
-  border: 1px solid #ccd4df;
-  border-radius: 7px;
-  color: #344054;
-  background: #ffffff;
-  padding: 0 6px;
-  font-size: 12px;
-  font-weight: 800;
-}
-
-.eyebrow {
-  margin: 0 0 4px;
-  color: #5c6878;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-}
-
 h1 {
-  margin: 0;
-  font-size: 22px;
-  line-height: 1.15;
+  font-size: 17px;
 }
-
-.status-row,
-.toggle-row {
-  display: flex;
-  align-items: center;
-}
-
-.status-row {
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
-  padding: 12px;
-  border: 1px solid #dde2ea;
-  border-radius: 8px;
-  background: #ffffff;
-}
-
-.toggle-row {
-  gap: 8px;
-  font-weight: 700;
-}
-
-.rule-count {
-  color: #5c6878;
+header small {
   font-size: 12px;
-  white-space: nowrap;
 }
-
-.button-stack {
-  display: grid;
-  gap: 10px;
+header small::before {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+  border-radius: 50%;
+  background: var(--track);
 }
-
-.primary-button,
-.secondary-button {
-  display: inline-flex;
-  min-height: 40px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 8px;
-  cursor: pointer;
+header .active::before,
+.hit svg {
+  color: var(--success);
 }
-
-.primary-button {
-  border: 1px solid #0d5fce;
-  color: #ffffff;
-  background: #0d5fce;
-  font-weight: 800;
+header .active::before {
+  background: var(--success);
 }
-
-.primary-button:disabled {
-  cursor: progress;
-  opacity: 0.72;
+header .switch {
+  margin-left: auto;
 }
-
-.secondary-button {
-  border: 1px solid #ccd4df;
-  color: #18212f;
-  background: #ffffff;
+.site {
+  padding: 14px 16px;
+  gap: 6px;
 }
-
-.feedback {
-  margin: 12px 0 0;
+.site > div:first-child {
+  color: var(--muted);
+  font-weight: var(--medium);
   font-size: 13px;
 }
-
-.success {
-  color: #0a7a4b;
+.site strong {
+  font-size: 18px;
+  letter-spacing: -0.25px;
 }
-
-.error {
-  color: #b3261e;
+.quick {
+  margin-top: 6px;
+  border-color: transparent;
+  background: var(--tint);
+  color: var(--accent);
+}
+form.stack {
+  gap: 8px;
+}
+form .primary {
+  flex: 1;
+}
+.hit .badge {
+  margin-left: auto;
+}
+.window h2 {
+  font-size: 14px;
+}
+.overview {
+  margin: 6px 0 16px;
+  flex-wrap: wrap;
+  max-height: 68px;
+  overflow: auto;
+}
+.overview .badge {
+  font-size: 12px;
+}
+.organize {
+  width: 100%;
+  height: 42px;
+  font-size: 14px;
+}
+.feedback {
+  height: 30px;
+  font-size: 12px;
+  text-align: center;
+  color: var(--muted);
+  display: grid;
+  align-content: center;
+  line-height: 1.2;
+}
+.bottom {
+  border-top: 1px solid var(--line);
+  padding-top: 6px;
+}
+.bottom button {
+  padding: 7px 6px;
+  font-size: 12px;
+  gap: 6px;
+}
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
 }

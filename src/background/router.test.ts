@@ -125,6 +125,36 @@ describe("routeTab", () => {
     });
   });
 
+  it("forces only manual routing and counts actual changes across windows", async () => {
+    const state = await mocks.getRoutingState();
+    state.settings.enabled = false;
+    await routeTab(1);
+    expect(get).not.toHaveBeenCalled();
+    const tabs = [-1, -1, 7, 9, -1, -1, -1].map((groupId, i) => ({
+      id: i + 1,
+      windowId: i === 6 ? 2 : 1,
+      groupId,
+      pinned: i === 4,
+      url: i === 3 ? "https://else.test" : "https://example.com",
+    }));
+    query.mockResolvedValue(tabs);
+    get.mockImplementation(async (id) => tabs[id - 1]);
+    mocks.getGroupsByTitle.mockImplementation(async () => new Map());
+    mocks.getManagedTab.mockImplementation(async (id) =>
+      id === 4 ? { groupId: 9 } : undefined,
+    );
+    mocks.moveTabToGroup.mockImplementation(async ({ tabId, windowId }) =>
+      tabId === 6 ? null : windowId === 1 ? 7 : 8,
+    );
+    expect(await routeCurrentWindow(true)).toEqual({
+      groupedCount: 3,
+      ungroupedCount: 1,
+      groupCount: 2,
+    });
+    expect(ungroup).toHaveBeenCalledWith(4);
+    expect(mocks.moveTabToGroup).toHaveBeenCalledTimes(5);
+    expect(query).toHaveBeenCalledWith({});
+  });
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
@@ -132,12 +162,14 @@ describe("routeTab", () => {
 
   it("uses the latest URL and window when the debounce timer fires", async () => {
     vi.useFakeTimers();
+    const onCommand = { addListener: vi.fn() };
     const onUpdated = { addListener: vi.fn() };
     const event = { addListener: vi.fn() };
     Object.assign(chrome, {
+      commands: { onCommand },
       runtime: { onInstalled: event, onMessage: event },
       storage: { onChanged: event },
-      tabs: { get, onCreated: event, onRemoved: event, onUpdated },
+      tabs: { get, query, onCreated: event, onRemoved: event, onUpdated },
     });
     const state = await mocks.getRoutingState();
     state.settings.debounceMs = 300;
@@ -161,6 +193,9 @@ describe("routeTab", () => {
     expect(mocks.moveTabToGroup).toHaveBeenCalledWith(
       expect.objectContaining({ tabId: 5, windowId: 2 }),
     );
+    query.mockResolvedValue([]);
+    onCommand.addListener.mock.calls[0][0]("organize-window");
+    expect(query).toHaveBeenCalledWith({ lastFocusedWindow: true });
   });
 
   it("routes only tabs still in the last focused window using their latest state", async () => {

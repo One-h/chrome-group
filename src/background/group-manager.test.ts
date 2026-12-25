@@ -64,7 +64,10 @@ describe("moveTabToGroup", () => {
       }),
     ]);
 
-    expect(group).toHaveBeenNthCalledWith(1, { tabIds: [1] });
+    expect(group).toHaveBeenNthCalledWith(1, {
+      tabIds: [1],
+      createProperties: { windowId: 1 },
+    });
     expect(group).toHaveBeenNthCalledWith(2, { tabIds: [2], groupId: 5 });
   });
 });

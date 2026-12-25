@@ -1,0 +1,7 @@
+{
+  "extName": { "message": "Auto Tab Router" },
+  "extDescription": {
+    "message": "按域名或网址规则自动将标签页整理到 Chrome 原生标签组。"
+  },
+  "organizeWindow": { "message": "整理当前窗口的标签页" }
+}

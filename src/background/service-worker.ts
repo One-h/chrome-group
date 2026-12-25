@@ -72,12 +72,30 @@ chrome.storage.onChanged.addListener((_changes, areaName) => {
   }
 });
 
+chrome.commands.onCommand.addListener((command) => {
+  if (command === "organize-window")
+    void routeCurrentWindow().catch((error) =>
+      console.warn("[Auto Tab Router] Shortcut failed", error),
+    );
+});
+
 chrome.runtime.onMessage.addListener(
   (message: RuntimeMessage, _sender, sendResponse) => {
-    if (message.type === "ROUTE_CURRENT_WINDOW") {
-      void routeCurrentWindow()
-        .then(() => getStatus())
-        .then((status) => sendResponse({ ok: true, status }))
+    if (message.type === "ROUTE_TAB") {
+      invalidateRoutingState();
+      void routeTab(message.tabId, undefined, undefined, { force: true })
+        .then((result) =>
+          sendResponse({ ok: !!result && result !== "ungrouped" }),
+        )
+        .catch(() => sendResponse({ ok: false }));
+      return true;
+    }
+    if (
+      message.type === "ROUTE_CURRENT_WINDOW" ||
+      message.type === "ROUTE_ALL_WINDOWS"
+    ) {
+      void routeCurrentWindow(message.type === "ROUTE_ALL_WINDOWS")
+        .then((counts) => sendResponse({ ok: true, ...counts }))
         .catch((error) => {
           console.warn(
             "[Auto Tab Router] Failed to handle route request",

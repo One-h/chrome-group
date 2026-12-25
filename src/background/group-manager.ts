@@ -79,7 +79,7 @@ export async function moveTabToGroup(params: {
       const groupId = await chrome.tabs.group(
         existingGroup
           ? { tabIds: [tabId], groupId: existingGroup.id }
-          : { tabIds: [tabId] },
+          : { tabIds: [tabId], createProperties: { windowId } },
       );
 
       await chrome.tabGroups.update(groupId, {

@@ -1,0 +1,7 @@
+{
+  "extName": { "message": "Auto Tab Router" },
+  "extDescription": {
+    "message": "Automatically group Chrome tabs by domain or URL rules."
+  },
+  "organizeWindow": { "message": "Organize tabs in the current window" }
+}

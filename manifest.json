@@ -1,16 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "Auto Tab Router",
+  "name": "__MSG_extName__",
   "version": "1.0.0",
   "minimum_chrome_version": "102",
-  "description": "Automatically route tabs into Chrome native tab groups by domain or URL rules.",
+  "description": "__MSG_extDescription__",
   "permissions": ["tabs", "tabGroups", "storage"],
   "background": {
     "service_worker": "service-worker.js",
     "type": "module"
   },
   "action": {
-    "default_title": "Auto Tab Router",
+    "default_title": "__MSG_extName__",
     "default_popup": "src/popup/index.html",
     "default_icon": {
       "16": "icons/icon16.png",
@@ -25,5 +25,14 @@
     "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
+  },
+  "default_locale": "en",
+  "commands": {
+    "organize-window": {
+      "suggested_key": {
+        "default": "Alt+Shift+G"
+      },
+      "description": "__MSG_organizeWindow__"
+    }
   }
 }

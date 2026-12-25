@@ -41,6 +41,7 @@ function detectLocale(): Locale {
 }
 
 export const DEFAULT_SETTINGS: ExtensionSettings = {
+  theme: "system",
   locale: detectLocale(),
   enabled: true,
   autoCollapseGroups: false,
