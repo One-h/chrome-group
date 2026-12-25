@@ -28,7 +28,7 @@ export function RuleDrawer({
 }: Props) {
   const t = translator(locale);
   const [rule, setRule] = useState(initial);
-  const [creating, setCreating] = useState(!existing);
+  const [creating, setCreating] = useState(!initial.groupName);
   const [failed, setFailed] = useState(false);
   const [saving, setSaving] = useState(false);
   const change = (patch: Partial<RoutingRule>) =>

@@ -1,7 +1,14 @@
 import type { GroupColor, Locale, MatchType, RuleConflict } from "./types";
 
 const zhCN: Record<string, string> = {
-  rules: "规则管理",
+  rules: "规则",
+  routingRules: "路由规则",
+  transfer: "导入 / 导出",
+  searchTest: "搜索规则或测试网址",
+  groupWindow: "整理当前窗口",
+  addToGroup: "添加到分组",
+  addHere: "添加到 {name}",
+
   general: "常规设置",
   theme: "主题",
   system: "跟随系统",
@@ -20,7 +27,7 @@ const zhCN: Record<string, string> = {
   groupSwitch: "启用整个分组 {name}",
   groupStyle: "编辑分组 {name}",
   defaultCollapse: "默认折叠",
-  presets: "添加预设",
+  presets: "预设",
   presetsHint: "可多选。跳过匹配类型和内容相同的规则，保留已有分组样式。",
   add: "添加所选",
   added: "新增 {count} 条规则",
@@ -146,6 +153,12 @@ const zhCN: Record<string, string> = {
 
 const en: Record<string, string> = {
   rules: "Rules",
+  routingRules: "Routing rules",
+  transfer: "Import / Export",
+  searchTest: "Search rules or test a URL",
+  groupWindow: "Group window",
+  addToGroup: "Add to a group",
+  addHere: "Add to {name}",
   general: "General",
   theme: "Theme",
   system: "System",
@@ -165,7 +178,7 @@ const en: Record<string, string> = {
   groupSwitch: "Enable all rules in {name}",
   groupStyle: "Edit group {name}",
   defaultCollapse: "Collapse by default",
-  presets: "Add presets",
+  presets: "Presets",
   presetsHint:
     "Select one or more packs. Existing matches and group styles are preserved.",
   add: "Add selected",
@@ -178,7 +191,7 @@ const en: Record<string, string> = {
   paused: "Paused",
   current: "Current tab",
   matched: "Matched {name}",
-  noRule: "No matching rule for this site",
+  noRule: "No matching rule",
   unsupported: "Open a website to add a rule",
   quickAdd: "Add domain rule",
   saveRoute: "Save & group",

@@ -155,6 +155,11 @@ export function matchKey(rule: Pick<RoutingRule, "matchType" | "pattern">) {
   return rule.matchType + ":" + pattern;
 }
 
+export function restoreRules(current: RoutingRule[], removed: RoutingRule[]) {
+  const ids = new Set(current.map((rule) => rule.id));
+  return [...current, ...removed.filter((rule) => !ids.has(rule.id))];
+}
+
 export function renameGroup(rules: RoutingRule[], from: string, to: string) {
   const name = normalizeGroupName(to);
   const target = rules.find((rule) => rule.groupName === name);

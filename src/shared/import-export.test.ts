@@ -124,8 +124,12 @@ it("keeps explicit themes and supports legacy settings", () => {
         settings: { locale: "en", theme },
       }),
     ).settings;
-    expect(settings?.theme).toBe(
-      theme === "dark" || theme === "light" ? theme : "system",
+    const current = { ...DEFAULT_SETTINGS, theme: "dark" };
+    expect({ ...current, ...settings }.theme).toBe(
+      theme === "system" || theme === "light" ? theme : "dark",
     );
+    if (theme === undefined || theme === "unknown")
+      expect(settings).not.toHaveProperty("theme");
+    else expect(settings?.theme).toBe(theme);
   }
 });

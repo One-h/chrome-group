@@ -4,6 +4,7 @@ import {
   applyGroupStyle,
   findRuleConflicts,
   getGroupOptions,
+  restoreRules,
   sanitizeRules,
   sortRulesForMatching,
 } from "./rules";
@@ -27,6 +28,13 @@ function rule(id: string, overrides: Partial<RoutingRule> = {}): RoutingRule {
 }
 
 describe("rule utilities", () => {
+  it("restores deleted rules once without overwriting newer edits", () => {
+    const removed = [rule("a"), rule("b")];
+    const newer = rule("a", { enabled: false });
+    const once = restoreRules([newer, rule("c")], removed);
+    expect(restoreRules(once, removed)).toEqual([newer, rule("c"), rule("b")]);
+  });
+
   it("uses explicit order to break equal-priority ties", () => {
     const sorted = sortRulesForMatching([
       rule("late", { order: 2 }),

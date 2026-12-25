@@ -156,7 +156,7 @@ function normalizeImportedRule(
 function normalizeImportedSettings(
   inputSettings: Partial<ExtensionSettings>,
 ): Partial<ExtensionSettings> {
-  const settings: Partial<ExtensionSettings> = { theme: "system" };
+  const settings: Partial<ExtensionSettings> = {};
 
   if (
     inputSettings.theme === "light" ||
