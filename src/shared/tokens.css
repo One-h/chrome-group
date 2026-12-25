@@ -60,6 +60,29 @@
   --track: #90857a;
   --floating: 0 12px 48px #0006;
 }
+/* Match the system before the stored theme is available. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #1a1816;
+    --panel: #23201d;
+    --text: #f2ede4;
+    --line: #332f2a;
+    --light: #2c2824;
+    --muted: #afa79c;
+    --hint: #afa598;
+    --mid: #cdc6bb;
+    --hover: #36302a;
+    --shadow: 0 3px 7px #100c0724;
+    --accent: #f2ede4;
+    --on-accent: #1a1816;
+    --accent-hover: #fff;
+    --success: #aff1c4;
+    --danger: #ffac9b;
+    --track: #90857a;
+    --floating: 0 12px 48px #0006;
+  }
+}
 [data-color="grey"] {
   --group: #968e86;
   --pale: #eeeae6;

@@ -59,7 +59,7 @@ export function Actions({
         <div
           className={"panel popover stack" + (above ? " above" : "")}
           onClick={(e) => {
-            if ((e.target as Element).closest("button")) close();
+            if ((e.target as Element).closest("button:not(.switch)")) close();
           }}
         >
           {children}
