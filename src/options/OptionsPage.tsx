@@ -1,16 +1,6 @@
-import {
-  Download,
-  Upload,
-  Plus,
-  Search,
-  Link2,
-  Layers,
-  Settings2,
-  LayoutGrid,
-  Check,
-  Undo2,
-  X,
-} from "lucide-react";
+import { Brand, Icon } from "../shared/components/Icons";
+import { Actions } from "../shared/components/Actions";
+import { Download, Upload, Layers, Check, Undo2, X } from "lucide-react";
 import { useEffect, useState, useRef, useMemo } from "react";
 import { matchRule } from "../background/rule-matcher";
 import {
@@ -19,6 +9,7 @@ import {
   parseImportPayload,
 } from "../shared/import-export";
 import {
+  restoreRules,
   applyGroupStyle,
   findRuleConflicts,
   getGroupOptions,
@@ -38,6 +29,7 @@ interface Toast {
   undo?: RoutingRule[];
   error?: boolean;
 }
+const themeIcons = { light: "sun", dark: "moon", system: "system" } as const;
 const emptyRules: RoutingRule[] = [];
 export function OptionsPage() {
   const { state, failed, locale } = useStorage();
@@ -49,7 +41,27 @@ export function OptionsPage() {
   const [selected, setSelected] = useState<number[]>([]);
   const [toast, setToast] = useState<Toast>();
   const [query, setQuery] = useState("");
-  const [url, setUrl] = useState("");
+  const search = useRef<HTMLInputElement>(null);
+  const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(query.trim()) ? query.trim() : "";
+  useEffect(() => {
+    function focusSearch(e: KeyboardEvent) {
+      if (
+        e.key !== "/" ||
+        e.ctrlKey ||
+        e.metaKey ||
+        e.altKey ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        document.querySelector("dialog[open]") ||
+        !search.current
+      )
+        return;
+      e.preventDefault();
+      search.current.focus();
+    }
+    document.addEventListener("keydown", focusSearch);
+    return () => document.removeEventListener("keydown", focusSearch);
+  }, []);
   const file = useRef<HTMLInputElement>(null);
   const groups = useMemo(() => getGroupOptions(rules), [rules]);
   const conflicts = useMemo(
@@ -59,7 +71,7 @@ export function OptionsPage() {
   const { visible, enabled, count } = useMemo(() => {
     const visible = new Map<string, RoutingRule[]>();
     const enabled = new Map<string, number>();
-    const term = query.trim().toLocaleLowerCase();
+    const term = url ? "" : query.trim().toLocaleLowerCase();
     let count = 0;
     for (const r of sortRulesForMatching(rules)) {
       if (r.enabled)
@@ -81,8 +93,8 @@ export function OptionsPage() {
       count++;
     }
     return { visible, enabled, count };
-  }, [query, rules, locale]);
-  const match = url.trim() ? matchRule(url.trim(), rules) : null;
+  }, [query, rules, locale, url]);
+  const match = url ? matchRule(url, rules) : null;
   useEffect(() => {
     document.title = translator(locale)("optionsTitle");
   }, [locale]);
@@ -200,63 +212,92 @@ export function OptionsPage() {
       )
     ) {
       setQuery("");
+      setGeneral(false);
       setDialog(undefined);
     }
   }
   if (failed || !state)
     return <main>{t(failed ? "loadFailed" : "loading")}</main>;
-  const buttons = (
-    <div className="row">
-      <button
-        onClick={() => {
-          setSelected([]);
-          setDialog("presets");
-        }}
-      >
-        <Layers size={16} />
-        {t("presets")}
-      </button>
-      <button className="primary" onClick={() => setEditor(createBlankRule())}>
-        <Plus size={17} />
-        {t("newRule")}
-      </button>
-    </div>
+  const openPresets = () => {
+    setSelected([]);
+    setDialog("presets");
+  };
+  const create = (
+    <button className="primary" onClick={() => setEditor(createBlankRule())}>
+      <Icon name="plus" />
+      {t("newRule")}
+    </button>
   );
+  const theme = state.settings.theme;
+  const stats = t("ruleStats", {
+    groups: visible.size,
+    visible: count,
+    total: count === rules.length ? "" : t("ofTotal", { count: rules.length }),
+  });
   return (
     <>
       <header className="bar">
-        <div className="wrap row between">
-          <div className="row brand">
-            <img src="/icons/icon32.png" width={32} height={32} alt="" />
-            Auto Tab Router
-          </div>
-          <nav className="row">
-            <button aria-pressed={!general} onClick={() => setGeneral(false)}>
-              <LayoutGrid size={16} />
-              {t("rules")}
-            </button>
-            <button aria-pressed={general} onClick={() => setGeneral(true)}>
-              <Settings2 size={16} />
-              {t("general")}
-            </button>
-          </nav>
-          <div className="row">
-            <input
-              hidden
-              ref={file}
-              type="file"
-              accept=".json,application/json"
-              onChange={(e) => void importRules(e.currentTarget)}
-            />
-            <button className="ghost" onClick={() => file.current?.click()}>
+        <Brand />
+        <nav className="row">
+          <button aria-pressed={!general} onClick={() => setGeneral(false)}>
+            {t("rules")}
+          </button>
+          <button onClick={openPresets}>{t("presets")}</button>
+          <button aria-pressed={general} onClick={() => setGeneral(true)}>
+            {t("general")}
+          </button>
+        </nav>
+        <div className="row tools">
+          <input
+            hidden
+            ref={file}
+            type="file"
+            accept=".json,application/json"
+            onChange={(e) => void importRules(e.currentTarget)}
+          />
+          <Actions
+            className="plain transfer"
+            label={t("transfer")}
+            trigger={
+              <>
+                <Icon name="sync" />
+                {t("transfer")}
+              </>
+            }
+          >
+            <button onClick={() => file.current?.click()}>
               <Upload size={16} />
               {t("importRules")}
             </button>
-            <button className="ghost" onClick={exportRules}>
+            <button onClick={exportRules}>
               <Download size={16} />
               {t("exportRules")}
             </button>
-          </div>
+          </Actions>
+          <Actions
+            className="theme"
+            label={t("theme") + " · " + t(theme)}
+            trigger={<Icon name={themeIcons[theme]} />}
+          >
+            {(["system", "light", "dark"] as const).map((value) => (
+              <button
+                key={value}
+                aria-pressed={theme === value}
+                onClick={() =>
+                  void write(
+                    (s) => ({
+                      ...s,
+                      settings: { ...s.settings, theme: value },
+                    }),
+                    () => ({ message: t("settingsSaved") }),
+                  )
+                }
+              >
+                <Icon name={themeIcons[value]} />
+                {t(value)}
+              </button>
+            ))}
+          </Actions>
         </div>
       </header>
       <main className="wrap stack">
@@ -276,55 +317,38 @@ export function OptionsPage() {
           />
         ) : (
           <>
-            <div className="row between heading">
-              <div className="row">
-                <h1>{t("rules")}</h1>
-                <small>
-                  {t("ruleStats", {
-                    groups: visible.size,
-                    visible: count,
-                    total:
-                      count === rules.length
-                        ? ""
-                        : t("ofTotal", { count: rules.length }),
-                  })}
-                </small>
-              </div>
-              {rules.length > 0 && buttons}
+            <div className="row heading">
+              <h1 title={stats}>{t("routingRules")}</h1>
+              {!!rules.length && (
+                <>
+                  <label className="search row">
+                    <Icon name="search" size={18} />
+                    <input
+                      type="search"
+                      ref={search}
+                      aria-keyshortcuts="/"
+                      aria-label={t("searchTest")}
+                      placeholder={t("searchTest")}
+                      value={query}
+                      onChange={(e) => setQuery(e.target.value)}
+                    />
+                    <kbd>/</kbd>
+                  </label>
+                  {create}
+                </>
+              )}
             </div>
-            {rules.length > 0 && (
-              <div className="filters">
-                <label>
-                  <Search size={17} />
-                  <input
-                    type="search"
-                    aria-label={t("searchPlaceholder")}
-                    placeholder={t("searchPlaceholder")}
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                  />
-                </label>
-                <label>
-                  <Link2 size={17} />
-                  <input
-                    type="search"
-                    aria-label={t("testUrl")}
-                    placeholder={t("testUrl") + " · https://example.com"}
-                    value={url}
-                    onChange={(e) => setUrl(e.target.value)}
-                  />
-                </label>
-                {url.trim() && (
-                  <small role="status">
-                    {match
-                      ? t("matchedRule", {
-                          name: match.name,
-                          group: match.groupName,
-                        })
-                      : t("noMatch")}
-                  </small>
-                )}
-              </div>
+            {query.trim() && (
+              <small role="status">
+                {url
+                  ? match
+                    ? t("matchedRule", {
+                        name: match.name,
+                        group: match.groupName,
+                      })
+                    : t("noMatch")
+                  : stats}
+              </small>
             )}
             {!!conflicts.size && (
               <small className="danger">
@@ -365,7 +389,10 @@ export function OptionsPage() {
                 ) : (
                   <>
                     <p>{t("emptyHint")}</p>
-                    {buttons}
+                    <div className="row">
+                      <button onClick={openPresets}>{t("presets")}</button>
+                      {create}
+                    </div>
                   </>
                 )}
               </section>
@@ -453,7 +480,7 @@ export function OptionsPage() {
             <button
               onClick={() =>
                 void update(
-                  (current) => [...current, ...(toast.undo ?? [])],
+                  (current) => restoreRules(current, toast.undo ?? []),
                   () => ({ message: t("rulesRestored") }),
                 )
               }

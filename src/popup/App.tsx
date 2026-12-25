@@ -1,10 +1,9 @@
+import { Actions } from "../shared/components/Actions";
+import { Brand, Icon, SiteIcon } from "../shared/components/Icons";
 import {
   Check,
   ChevronsDownUp,
   ChevronsUpDown,
-  Globe2,
-  Layers,
-  Plus,
   RefreshCw,
   Settings2,
   PanelsTopLeft,
@@ -21,16 +20,27 @@ import { updateStorage, useStorage } from "../shared/useStorage";
 import type { GroupColor, RuntimeMessage } from "../shared/types";
 
 async function windowInfo() {
-  const [tabs, groups] = await Promise.all([
+  const [tabs, groups, commands] = await Promise.all([
     chrome.tabs.query({ currentWindow: true }),
     chrome.tabGroups.query({ windowId: chrome.windows.WINDOW_ID_CURRENT }),
+    chrome.commands.getAll().catch(() => []),
   ]);
+  const byId = new Map(groups.map((group) => [group.id, group]));
+  const ordered = new Map<
+    number,
+    chrome.tabGroups.TabGroup & { count: number }
+  >();
+  for (const tab of tabs) {
+    const group = byId.get(tab.groupId);
+    if (!group) continue;
+    const entry = ordered.get(group.id);
+    if (entry) entry.count++;
+    else ordered.set(group.id, { ...group, count: 1 });
+  }
   return {
+    shortcut: commands.find((c) => c.name === "organize-window")?.shortcut,
     tab: tabs.find((tab) => tab.active),
-    groups: groups.map((g) => ({
-      ...g,
-      count: tabs.filter((tab) => tab.groupId === g.id).length,
-    })),
+    groups: [...ordered.values()],
   };
 }
 interface Counts {
@@ -52,6 +62,7 @@ export function App() {
   const [running, setRunning] = useState<
     "current" | "all" | "groups" | "save"
   >();
+  const [dismissed, setDismissed] = useState(false);
   const [adding, setAdding] = useState(false);
   const [choice, setChoice] = useState("");
   const [name, setName] = useState("");
@@ -110,22 +121,22 @@ export function App() {
       setRunning(undefined);
     }
   }
-  async function save() {
+  async function save(groupName = target, groupColor = color) {
     const tabId = info?.tab?.id;
-    if (!domain || tabId === undefined || !target) return;
+    if (!domain || tabId === undefined || !groupName || busy) return;
     setRunning("save");
     setFeedback("");
     let saved = false;
     try {
       await updateStorage((s) => {
-        const group = s.rules.find((r) => r.groupName === target);
+        const group = s.rules.find((r) => r.groupName === groupName);
         const next = {
           ...createBlankRule(),
           matchType: "domain" as const,
           name: domain,
           pattern: domain,
-          groupName: target,
-          color: group?.color ?? color,
+          groupName,
+          color: group?.color ?? groupColor,
           collapse: group?.collapse ?? false,
           order: s.rules.reduce((max, r) => Math.max(max, r.order), -1) + 1,
         };
@@ -142,169 +153,54 @@ export function App() {
       setRunning(undefined);
     }
   }
+  const shortcut = info?.shortcut;
+  const keys = shortcut?.split(/\+|(?=[⌘⌥⇧⌃])|(?<=[⌘⌥⇧⌃])/).filter(Boolean);
+  const canAdd = domain && !matched && !adding;
   return (
-    <main className="stack">
-      <header className="row">
-        <img width={32} height={32} alt="" src="/icons/icon32.png" />
-        <div>
-          <h1>Auto Tab Router</h1>
-          <small className={settings.enabled ? "active" : ""}>
-            {t(settings.enabled ? "running" : "paused")} ·{" "}
-            {t("ruleCount", { count: rules.length })}
-          </small>
-        </div>
-        <Switch
-          checked={settings.enabled}
-          label={t("enableAutoGrouping")}
-          onChange={(enabled) =>
-            void updateStorage((s) => ({
-              ...s,
-              settings: { ...s.settings, enabled },
-            })).catch(() => setFeedback(t("saveFailed")))
-          }
-        />
-      </header>
-      <section className="panel stack site">
-        <div className="row">
-          <Globe2 size={16} />
-          {t("current")}
-        </div>
-        {!domain ? (
-          <p>{t("unsupported")}</p>
-        ) : (
-          <>
-            <strong>{domain}</strong>
-            {matched ? (
-              <div className="row hit">
-                <Check size={16} />
-                <small>{t("matched", { name: matched.name })}</small>
-                <span className="badge" data-color={matched.color}>
-                  {matched.groupName}
-                </span>
-              </div>
-            ) : adding ? (
-              <form
-                className="stack"
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void save();
-                }}
-              >
-                {!!groups.length && (
-                  <select
-                    aria-label={t("chooseGroup")}
-                    value={choice}
-                    onChange={(e) => setChoice(e.target.value)}
-                  >
-                    {groups.map((group) => (
-                      <option key={group.name} value={group.name}>
-                        {group.name}
-                      </option>
-                    ))}
-                    <option value="">{t("createNewGroup")}</option>
-                  </select>
-                )}
-                {!choice && (
-                  <>
-                    <input
-                      required
-                      placeholder={t("newGroupName")}
-                      aria-label={t("newGroupName")}
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                    />
-                    {existing ? (
-                      <small>{t("existingGroupHelp")}</small>
-                    ) : (
-                      <ColorPicker
-                        locale={locale}
-                        value={color}
-                        onChange={setColor}
-                      />
-                    )}
-                  </>
-                )}
-                <div className="row">
-                  <button type="button" onClick={() => setAdding(false)}>
-                    {t("cancel")}
-                  </button>
-                  <button className="primary" disabled={!target || busy}>
-                    {t("saveRoute")}
-                  </button>
-                </div>
-              </form>
-            ) : (
-              <>
-                <small>{t("noRule")}</small>
-                <button
-                  className="quick"
-                  onClick={() => {
-                    setChoice(groups[0]?.name ?? "");
-                    setAdding(true);
-                  }}
-                >
-                  <Plus size={16} />
-                  {t("quickAdd")}
-                </button>
-              </>
-            )}
-          </>
-        )}
-      </section>
-      <section className="window">
-        <div className="row between">
-          <h2 className="row">
-            <Layers size={16} />
-            {t("window")}
-          </h2>
-          <div className="row">
-            {([true, false] as const).map((value) => {
-              const label = t(value ? "collapseAll" : "expandAll");
-              return (
-                <button
-                  className="icon"
-                  key={label}
-                  disabled={!windowGroups.length || busy}
-                  aria-label={label}
-                  title={label}
-                  onClick={() => void collapse(value)}
-                >
-                  {value ? (
-                    <ChevronsDownUp size={17} />
-                  ) : (
-                    <ChevronsUpDown size={17} />
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-        <div className="row overview">
-          {windowGroups.length ? (
-            windowGroups.map((g) => (
-              <span className="badge" key={g.id} data-color={g.color}>
-                {g.title || t("unnamedGroup")} · {g.count}
-              </span>
-            ))
-          ) : (
-            <small>{t("noGroups")}</small>
-          )}
-        </div>
-        <button
-          className="primary organize"
-          disabled={busy}
-          onClick={() => void organize(false)}
+    <main>
+      <header className="row between">
+        <Brand />
+        {!settings.enabled && <small>{t("paused")}</small>}
+        <Actions
+          label={t("actions")}
+          trigger={<Icon name="settings" size={18} />}
         >
-          <RefreshCw
-            size={16}
-            className={running === "current" ? "spin" : ""}
-          />
-          {t(running === "current" ? "organizing" : "organizeWindow")}
-        </button>
-        <div className="feedback" role="status">
-          {feedback}
-        </div>
-        <div className="row between bottom">
+          <div className="row between">
+            <small>
+              {t(settings.enabled ? "running" : "paused")} ·{" "}
+              {t("ruleCount", { count: rules.length })}
+            </small>
+            <Switch
+              checked={settings.enabled}
+              label={t("enableAutoGrouping")}
+              onChange={(enabled) =>
+                void updateStorage((s) => ({
+                  ...s,
+                  settings: { ...s.settings, enabled },
+                })).catch(() => setFeedback(t("saveFailed")))
+              }
+            />
+          </div>
+          {([true, false] as const).map((value) => {
+            const label = t(value ? "collapseAll" : "expandAll");
+            return (
+              <button
+                className="ghost"
+                key={label}
+                disabled={!windowGroups.length || busy}
+                aria-label={label}
+                title={label}
+                onClick={() => void collapse(value)}
+              >
+                {value ? (
+                  <ChevronsDownUp size={17} />
+                ) : (
+                  <ChevronsUpDown size={17} />
+                )}
+                {label}
+              </button>
+            );
+          })}
           <button
             className="ghost"
             disabled={busy}
@@ -324,8 +220,174 @@ export function App() {
             <Settings2 size={16} />
             {t("manageRules")}
           </button>
+        </Actions>
+      </header>
+      <article>
+        {!dismissed && (
+          <div className="current">
+            <div className="tab-edge">
+              <div className="browser-tab row">
+                {domain && <SiteIcon pattern={domain} />}
+                <span className="host" title={domain ?? undefined}>
+                  {domain || t("current")}
+                </span>
+                <button
+                  className="icon"
+                  aria-label={t("close")}
+                  onClick={() => setDismissed(true)}
+                >
+                  <Icon name="close" size={13} />
+                </button>
+              </div>
+            </div>
+            <div className="prompt">
+              {!domain ? (
+                <p>{t("unsupported")}</p>
+              ) : matched ? (
+                <div className="row hit">
+                  <Check size={16} />
+                  <small>{t("matched", { name: matched.name })}</small>
+                  <span className="badge" data-color={matched.color}>
+                    {matched.groupName}
+                  </span>
+                </div>
+              ) : adding ? (
+                <form
+                  className="stack"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void save();
+                  }}
+                >
+                  {!!groups.length && (
+                    <select
+                      aria-label={t("chooseGroup")}
+                      value={choice}
+                      onChange={(e) => setChoice(e.target.value)}
+                    >
+                      {groups.map((group) => (
+                        <option key={group.name} value={group.name}>
+                          {group.name}
+                        </option>
+                      ))}
+                      <option value="">{t("createNewGroup")}</option>
+                    </select>
+                  )}
+                  {!choice && (
+                    <>
+                      <input
+                        required
+                        placeholder={t("newGroupName")}
+                        aria-label={t("newGroupName")}
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                      />
+                      {existing ? (
+                        <small>{t("existingGroupHelp")}</small>
+                      ) : (
+                        <ColorPicker
+                          locale={locale}
+                          value={color}
+                          onChange={setColor}
+                        />
+                      )}
+                    </>
+                  )}
+                  <div className="row">
+                    <button type="button" onClick={() => setAdding(false)}>
+                      {t("cancel")}
+                    </button>
+                    <button className="primary" disabled={!target || busy}>
+                      {t("saveRoute")}
+                    </button>
+                  </div>
+                </form>
+              ) : (
+                <button
+                  className="plain quick"
+                  onClick={() => {
+                    setChoice(groups[0]?.name ?? "");
+                    setAdding(true);
+                  }}
+                >
+                  <span>{t("noRule")}</span>
+                  <b>{t("addToGroup")}</b>
+                  <svg
+                    aria-hidden="true"
+                    className="swoop"
+                    viewBox="0 0 64 48"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.9"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  >
+                    <path d="M4 4C64-4 46 38 27 25S60 6 53 43m-9-9 9 10 8-12" />
+                  </svg>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+        <h2>{t("window")}</h2>
+        <div className="row choices">
+          {windowGroups.length ? (
+            windowGroups.map((g) => {
+              const title = g.title || t("unnamedGroup");
+              const content = (
+                <>
+                  <i className="dot" />
+                  <span>{title} ·</span>
+                  <span className="count">{g.count}</span>
+                </>
+              );
+              return canAdd && g.title?.trim() ? (
+                <button
+                  className="choice"
+                  disabled={busy}
+                  key={g.id}
+                  data-color={g.color}
+                  title={t("saveRoute")}
+                  aria-label={t("addHere", { name: title }) + " · " + g.count}
+                  onClick={() => void save(title.trim(), g.color)}
+                >
+                  {content}
+                </button>
+              ) : (
+                <span className="choice" key={g.id} data-color={g.color}>
+                  {content}
+                </span>
+              );
+            })
+          ) : (
+            <small>{t("noGroups")}</small>
+          )}
         </div>
-      </section>
+        <div className="feedback" role="status">
+          {feedback}
+        </div>
+      </article>
+      <footer>
+        <button
+          className="plain organize"
+          disabled={busy}
+          onClick={() => void organize(false)}
+        >
+          {running === "current" ? (
+            <RefreshCw size={16} className="spin" />
+          ) : (
+            <Icon name="window" size={16} />
+          )}
+          {t(running === "current" ? "organizing" : "groupWindow")}
+          {keys?.length ? (
+            <span className="keys row">
+              {keys.map((key, i) => (
+                <kbd key={i}>{key}</kbd>
+              ))}
+            </span>
+          ) : null}
+        </button>
+      </footer>
     </main>
   );
 }

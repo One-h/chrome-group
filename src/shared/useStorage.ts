@@ -43,7 +43,15 @@ export function useStorage() {
   const { locale, theme } = state?.settings ?? DEFAULT_SETTINGS;
   useEffect(() => {
     document.documentElement.lang = locale;
-    document.documentElement.dataset.theme = theme;
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    function applyTheme() {
+      document.documentElement.dataset.theme =
+        theme === "system" ? (media.matches ? "dark" : "light") : theme;
+    }
+    applyTheme();
+    if (theme !== "system") return;
+    media.addEventListener("change", applyTheme);
+    return () => media.removeEventListener("change", applyTheme);
   }, [locale, theme]);
   return { state, failed, locale };
 }
