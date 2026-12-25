@@ -1,594 +1,61 @@
 {
   "version": 1,
+  "mode": "append",
   "rules": [
     {
       "enabled": true,
-      "name": "本地开发 - 127",
+      "name": "GitHub Docs",
       "matchType": "domain",
-      "pattern": "127.0.0.1",
-      "groupName": "本地开发",
-      "color": "cyan",
-      "collapse": false,
-      "priority": 300
-    },
-    {
-      "enabled": true,
-      "name": "本地开发 - localhost",
-      "matchType": "domain",
-      "pattern": "localhost",
-      "groupName": "本地开发",
-      "color": "cyan",
-      "collapse": false,
-      "priority": 300
-    },
-    {
-      "enabled": true,
-      "name": "内网设备",
-      "matchType": "regex",
-      "pattern": "^https?://192\\.168\\.50\\.",
-      "groupName": "本地开发",
-      "color": "cyan",
-      "collapse": false,
-      "priority": 280
-    },
-    {
-      "enabled": true,
-      "name": "Argo CD",
-      "matchType": "domain",
-      "pattern": "argocd.k2lab.ai",
-      "groupName": "Argo CD",
+      "pattern": "docs.github.com",
+      "groupName": "Dev",
       "color": "blue",
       "collapse": false,
-      "priority": 260
+      "priority": 20,
+      "order": 0
     },
     {
       "enabled": true,
-      "name": "K2 Git",
+      "name": "Google Docs",
       "matchType": "domain",
-      "pattern": "git.k2lab.ai",
-      "groupName": "K2 Git",
+      "pattern": "docs.google.com",
+      "groupName": "Workspace",
       "color": "green",
       "collapse": false,
-      "priority": 250
+      "priority": 20,
+      "order": 1
     },
     {
       "enabled": true,
-      "name": "Keeper",
-      "matchType": "domain",
-      "pattern": "keeper.moras.ai",
-      "groupName": "Keeper",
-      "color": "blue",
-      "collapse": false,
-      "priority": 250
-    },
-    {
-      "enabled": true,
-      "name": "Bilibili",
+      "name": "Notion",
       "matchType": "domain_suffix",
-      "pattern": "bilibili.com",
-      "groupName": "Bilibili",
-      "color": "red",
-      "collapse": false,
-      "priority": 245
-    },
-    {
-      "enabled": true,
-      "name": "Linux.do",
-      "matchType": "domain_suffix",
-      "pattern": "linux.do",
-      "groupName": "Linux.do",
-      "color": "orange",
-      "collapse": false,
-      "priority": 240
-    },
-    {
-      "enabled": true,
-      "name": "Moras Console",
-      "matchType": "domain",
-      "pattern": "console.moras.ai",
-      "groupName": "Moras 控制台",
-      "color": "blue",
-      "collapse": false,
-      "priority": 210
-    },
-    {
-      "enabled": true,
-      "name": "Moras BI",
-      "matchType": "domain",
-      "pattern": "bi.moras.ai",
-      "groupName": "Moras 控制台",
-      "color": "blue",
-      "collapse": false,
-      "priority": 205
-    },
-    {
-      "enabled": true,
-      "name": "Moras",
-      "matchType": "domain_suffix",
-      "pattern": "moras.ai",
-      "groupName": "Moras",
-      "color": "blue",
-      "collapse": false,
-      "priority": 190
-    },
-    {
-      "enabled": true,
-      "name": "K2 API",
-      "matchType": "domain",
-      "pattern": "api.k2lab.ai",
-      "groupName": "K2 工具",
-      "color": "blue",
-      "collapse": false,
-      "priority": 185
-    },
-    {
-      "enabled": true,
-      "name": "K2 Grafana",
-      "matchType": "domain",
-      "pattern": "grafana.k2lab.ai",
-      "groupName": "K2 监控",
-      "color": "cyan",
-      "collapse": false,
-      "priority": 205
-    },
-    {
-      "enabled": true,
-      "name": "K2 Feishu",
-      "matchType": "domain_suffix",
-      "pattern": "feishu.cn",
-      "groupName": "飞书",
+      "pattern": "notion.so",
+      "groupName": "Workspace",
       "color": "green",
       "collapse": false,
-      "priority": 180
-    },
-    {
-      "enabled": true,
-      "name": "GitHub",
-      "matchType": "domain_suffix",
-      "pattern": "github.com",
-      "groupName": "GitHub",
-      "color": "green",
-      "collapse": false,
-      "priority": 200
-    },
-    {
-      "enabled": true,
-      "name": "Gitee",
-      "matchType": "domain_suffix",
-      "pattern": "gitee.com",
-      "groupName": "代码仓库",
-      "color": "green",
-      "collapse": false,
-      "priority": 170
+      "priority": 20,
+      "order": 2
     },
     {
       "enabled": true,
       "name": "Figma",
       "matchType": "domain_suffix",
       "pattern": "figma.com",
-      "groupName": "Figma",
-      "color": "pink",
+      "groupName": "Design",
+      "color": "purple",
       "collapse": false,
-      "priority": 190
-    },
-    {
-      "enabled": true,
-      "name": "Google Search",
-      "matchType": "domain_suffix",
-      "pattern": "google.com",
-      "groupName": "Google",
-      "color": "yellow",
-      "collapse": false,
-      "priority": 175
-    },
-    {
-      "enabled": true,
-      "name": "Google HK",
-      "matchType": "domain_suffix",
-      "pattern": "google.com.hk",
-      "groupName": "Google",
-      "color": "yellow",
-      "collapse": false,
-      "priority": 176
-    },
-    {
-      "enabled": true,
-      "name": "Gmail",
-      "matchType": "domain",
-      "pattern": "mail.google.com",
-      "groupName": "邮件",
-      "color": "yellow",
-      "collapse": false,
-      "priority": 190
-    },
-    {
-      "enabled": true,
-      "name": "QQ Mail",
-      "matchType": "domain_suffix",
-      "pattern": "mail.qq.com",
-      "groupName": "邮件",
-      "color": "yellow",
-      "collapse": false,
-      "priority": 175
-    },
-    {
-      "enabled": true,
-      "name": "Baidu",
-      "matchType": "domain_suffix",
-      "pattern": "baidu.com",
-      "groupName": "百度",
-      "color": "yellow",
-      "collapse": false,
-      "priority": 190
-    },
-    {
-      "enabled": true,
-      "name": "Baidu Fanyi",
-      "matchType": "domain",
-      "pattern": "fanyi.baidu.com",
-      "groupName": "翻译 / 地图",
-      "color": "yellow",
-      "collapse": false,
-      "priority": 210
-    },
-    {
-      "enabled": true,
-      "name": "Baidu Map",
-      "matchType": "domain",
-      "pattern": "map.baidu.com",
-      "groupName": "翻译 / 地图",
-      "color": "yellow",
-      "collapse": false,
-      "priority": 210
-    },
-    {
-      "enabled": true,
-      "name": "Weibo",
-      "matchType": "domain_suffix",
-      "pattern": "weibo.com",
-      "groupName": "微博",
-      "color": "orange",
-      "collapse": false,
-      "priority": 205
-    },
-    {
-      "enabled": true,
-      "name": "X",
-      "matchType": "domain_suffix",
-      "pattern": "x.com",
-      "groupName": "X",
-      "color": "orange",
-      "collapse": false,
-      "priority": 200
-    },
-    {
-      "enabled": true,
-      "name": "Xiaohongshu",
-      "matchType": "domain_suffix",
-      "pattern": "xiaohongshu.com",
-      "groupName": "小红书",
-      "color": "orange",
-      "collapse": false,
-      "priority": 190
-    },
-    {
-      "enabled": true,
-      "name": "WeChat Articles",
-      "matchType": "domain",
-      "pattern": "mp.weixin.qq.com",
-      "groupName": "微信文章",
-      "color": "green",
-      "collapse": false,
-      "priority": 180
-    },
-    {
-      "enabled": true,
-      "name": "M-Team",
-      "matchType": "domain_suffix",
-      "pattern": "m-team.cc",
-      "groupName": "PT / 下载",
-      "color": "grey",
-      "collapse": false,
-      "priority": 190
-    },
-    {
-      "enabled": true,
-      "name": "PTer",
-      "matchType": "domain_suffix",
-      "pattern": "pterclub.net",
-      "groupName": "PT / 下载",
-      "color": "grey",
-      "collapse": false,
-      "priority": 160
-    },
-    {
-      "enabled": true,
-      "name": "PT Home",
-      "matchType": "domain_suffix",
-      "pattern": "pthome.net",
-      "groupName": "PT / 下载",
-      "color": "grey",
-      "collapse": false,
-      "priority": 155
-    },
-    {
-      "enabled": true,
-      "name": "SMZDM",
-      "matchType": "domain_suffix",
-      "pattern": "smzdm.com",
-      "groupName": "消费 / 购物",
-      "color": "yellow",
-      "collapse": false,
-      "priority": 185
-    },
-    {
-      "enabled": true,
-      "name": "Douban",
-      "matchType": "domain_suffix",
-      "pattern": "douban.com",
-      "groupName": "影视 / 阅读",
-      "color": "yellow",
-      "collapse": false,
-      "priority": 180
-    },
-    {
-      "enabled": true,
-      "name": "Qidian",
-      "matchType": "domain_suffix",
-      "pattern": "qidian.com",
-      "groupName": "影视 / 阅读",
-      "color": "yellow",
-      "collapse": false,
-      "priority": 150
+      "priority": 20,
+      "order": 3
     },
     {
       "enabled": true,
       "name": "YouTube",
       "matchType": "domain_suffix",
       "pattern": "youtube.com",
-      "groupName": "视频",
+      "groupName": "Media",
       "color": "red",
       "collapse": false,
-      "priority": 170
-    },
-    {
-      "enabled": true,
-      "name": "AcFun",
-      "matchType": "domain_suffix",
-      "pattern": "acfun.cn",
-      "groupName": "视频",
-      "color": "red",
-      "collapse": false,
-      "priority": 175
-    },
-    {
-      "enabled": true,
-      "name": "Douyin",
-      "matchType": "domain_suffix",
-      "pattern": "douyin.com",
-      "groupName": "短视频",
-      "color": "red",
-      "collapse": false,
-      "priority": 150
-    },
-    {
-      "enabled": true,
-      "name": "TikTok",
-      "matchType": "domain_suffix",
-      "pattern": "tiktok.com",
-      "groupName": "短视频",
-      "color": "red",
-      "collapse": false,
-      "priority": 150
-    },
-    {
-      "enabled": true,
-      "name": "Qianwen",
-      "matchType": "domain_suffix",
-      "pattern": "qianwen.com",
-      "groupName": "AI 高频",
-      "color": "purple",
-      "collapse": false,
-      "priority": 190
-    },
-    {
-      "enabled": true,
-      "name": "ChatGPT",
-      "matchType": "domain_suffix",
-      "pattern": "chatgpt.com",
-      "groupName": "AI 高频",
-      "color": "purple",
-      "collapse": false,
-      "priority": 185
-    },
-    {
-      "enabled": true,
-      "name": "OpenRouter",
-      "matchType": "domain_suffix",
-      "pattern": "openrouter.ai",
-      "groupName": "AI 平台",
-      "color": "purple",
-      "collapse": false,
-      "priority": 180
-    },
-    {
-      "enabled": true,
-      "name": "OpenAI",
-      "matchType": "domain_suffix",
-      "pattern": "openai.com",
-      "groupName": "AI 平台",
-      "color": "purple",
-      "collapse": false,
-      "priority": 175
-    },
-    {
-      "enabled": true,
-      "name": "Claude",
-      "matchType": "domain_suffix",
-      "pattern": "claude.ai",
-      "groupName": "AI 平台",
-      "color": "purple",
-      "collapse": false,
-      "priority": 170
-    },
-    {
-      "enabled": true,
-      "name": "Claude Code",
-      "matchType": "domain_suffix",
-      "pattern": "code.claude.com",
-      "groupName": "AI 平台",
-      "color": "purple",
-      "collapse": false,
-      "priority": 175
-    },
-    {
-      "enabled": true,
-      "name": "Claude Web",
-      "matchType": "domain_suffix",
-      "pattern": "claude.com",
-      "groupName": "AI 平台",
-      "color": "purple",
-      "collapse": false,
-      "priority": 165
-    },
-    {
-      "enabled": true,
-      "name": "ElevenLabs",
-      "matchType": "domain_suffix",
-      "pattern": "elevenlabs.io",
-      "groupName": "AI 音视频",
-      "color": "purple",
-      "collapse": false,
-      "priority": 165
-    },
-    {
-      "enabled": true,
-      "name": "MiniMax",
-      "matchType": "domain_suffix",
-      "pattern": "platform.minimaxi.com",
-      "groupName": "AI 平台",
-      "color": "purple",
-      "collapse": false,
-      "priority": 155
-    },
-    {
-      "enabled": true,
-      "name": "BigModel",
-      "matchType": "domain_suffix",
-      "pattern": "bigmodel.cn",
-      "groupName": "AI 平台",
-      "color": "purple",
-      "collapse": false,
-      "priority": 155
-    },
-    {
-      "enabled": true,
-      "name": "Aliyun Bailian",
-      "matchType": "domain_suffix",
-      "pattern": "bailian.console.aliyun.com",
-      "groupName": "AI 平台",
-      "color": "purple",
-      "collapse": false,
-      "priority": 155
-    },
-    {
-      "enabled": true,
-      "name": "Cloudflare",
-      "matchType": "domain_suffix",
-      "pattern": "cloudflare.com",
-      "groupName": "云服务",
-      "color": "cyan",
-      "collapse": false,
-      "priority": 180
-    },
-    {
-      "enabled": true,
-      "name": "BytePlus",
-      "matchType": "domain_suffix",
-      "pattern": "byteplus.com",
-      "groupName": "云服务",
-      "color": "cyan",
-      "collapse": false,
-      "priority": 155
-    },
-    {
-      "enabled": true,
-      "name": "Aliyun Console",
-      "matchType": "domain_suffix",
-      "pattern": "console.aliyun.com",
-      "groupName": "云服务",
-      "color": "cyan",
-      "collapse": false,
-      "priority": 155
-    },
-    {
-      "enabled": true,
-      "name": "Viiideo Console",
-      "matchType": "domain",
-      "pattern": "console.viiideo.com",
-      "groupName": "视频生产工具",
-      "color": "blue",
-      "collapse": false,
-      "priority": 175
-    },
-    {
-      "enabled": true,
-      "name": "Codex",
-      "matchType": "domain_suffix",
-      "pattern": "codex-for.me",
-      "groupName": "编码助手",
-      "color": "green",
-      "collapse": false,
-      "priority": 165
-    },
-    {
-      "enabled": true,
-      "name": "Cursor",
-      "matchType": "domain_suffix",
-      "pattern": "cursor.com",
-      "groupName": "编码助手",
-      "color": "green",
-      "collapse": false,
-      "priority": 165
-    },
-    {
-      "enabled": true,
-      "name": "Tax",
-      "matchType": "domain_suffix",
-      "pattern": "chinatax.gov.cn",
-      "groupName": "政务 / 账号",
-      "color": "grey",
-      "collapse": false,
-      "priority": 185
-    },
-    {
-      "enabled": true,
-      "name": "Xiaomi Account",
-      "matchType": "domain_suffix",
-      "pattern": "account.xiaomi.com",
-      "groupName": "政务 / 账号",
-      "color": "grey",
-      "collapse": false,
-      "priority": 155
-    },
-    {
-      "enabled": true,
-      "name": "PayPal",
-      "matchType": "domain_suffix",
-      "pattern": "paypal.com",
-      "groupName": "支付 / 账号",
-      "color": "grey",
-      "collapse": false,
-      "priority": 150
+      "priority": 20,
+      "order": 4
     }
-  ],
-  "settings": {
-    "enabled": true,
-    "autoCollapseGroups": false,
-    "ignorePinnedTabs": true,
-    "ignoreInternalPages": true,
-    "moveExistingGroupedTabs": true,
-    "debounceMs": 300,
-    "debugMode": false
-  }
+  ]
 }

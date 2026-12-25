@@ -6,10 +6,7 @@ import { forgetManagedTab } from "./managed-tabs";
 
 const routeTimers = new Map<number, ReturnType<typeof setTimeout>>();
 
-async function scheduleRoute(
-  tabId: number,
-  tab?: chrome.tabs.Tab,
-): Promise<void> {
+async function scheduleRoute(tabId: number): Promise<void> {
   const { settings } = await getRoutingState();
   const existingTimer = routeTimers.get(tabId);
 
@@ -25,7 +22,7 @@ async function scheduleRoute(
   const timer = setTimeout(
     () => {
       routeTimers.delete(tabId);
-      void routeTab(tabId, tab);
+      void routeTab(tabId);
     },
     Math.max(0, settings.debounceMs),
   );
@@ -50,13 +47,13 @@ void initializeStorage();
 
 chrome.tabs.onCreated.addListener((tab) => {
   if (typeof tab.id === "number") {
-    void scheduleRoute(tab.id, tab);
+    void scheduleRoute(tab.id);
   }
 });
 
-chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
+chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
   if (changeInfo.url) {
-    void scheduleRoute(tabId, tab);
+    void scheduleRoute(tabId);
   }
 });
 
