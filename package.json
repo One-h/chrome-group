@@ -1,6 +1,6 @@
 {
   "name": "auto-tab-router",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "format:check": "prettier --check .",
     "build": "tsc --noEmit && vite build",
+    "pack": "npm run build && rm -f dist.zip && cd dist && zip -qr ../dist.zip . -x '*.DS_Store'",
     "test": "vitest run",
     "test:watch": "vitest"
   },

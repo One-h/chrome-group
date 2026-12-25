@@ -14,9 +14,8 @@ import { shouldIgnoreUrl } from "../shared/utils";
 
 export async function routeTab(
   tabId: number,
-  tab?: chrome.tabs.Tab,
   routingState?: RoutingState,
-  groups?: GroupLookup,
+  windowContext?: { windowId: number; groups: GroupLookup },
 ): Promise<void> {
   try {
     const { settings, rules } = routingState ?? (await getRoutingState());
@@ -25,9 +24,12 @@ export async function routeTab(
       return;
     }
 
-    const currentTab = tab ?? (await chrome.tabs.get(tabId));
+    const currentTab = await chrome.tabs.get(tabId);
 
-    if (!currentTab.url) {
+    if (
+      !currentTab.url ||
+      (windowContext && currentTab.windowId !== windowContext.windowId)
+    ) {
       return;
     }
 
@@ -71,7 +73,7 @@ export async function routeTab(
       rule: matchedRule,
       autoCollapseGroups: settings.autoCollapseGroups,
       currentGroupId: currentTab.groupId,
-      groups,
+      groups: windowContext?.groups,
     });
 
     if (groupId !== null) {
@@ -96,20 +98,21 @@ export async function routeTab(
 export async function routeCurrentWindow(): Promise<void> {
   try {
     const [tabs, routingState] = await Promise.all([
-      chrome.tabs.query({ currentWindow: true }),
+      chrome.tabs.query({ lastFocusedWindow: true }),
       getRoutingState(),
     ]);
     const windowId = tabs.find(
       (tab) => typeof tab.windowId === "number",
     )?.windowId;
-    const groups =
-      typeof windowId === "number"
-        ? await getGroupsByTitle(windowId)
-        : undefined;
+    if (typeof windowId !== "number") return;
+    const windowContext = {
+      windowId,
+      groups: await getGroupsByTitle(windowId),
+    };
 
     for (const tab of tabs) {
       if (typeof tab.id === "number") {
-        await routeTab(tab.id, tab, routingState, groups);
+        await routeTab(tab.id, routingState, windowContext);
       }
     }
   } catch (error) {

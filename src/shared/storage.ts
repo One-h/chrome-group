@@ -53,7 +53,10 @@ export async function getSettings(): Promise<ExtensionSettings> {
   };
 
   return {
-    locale: settings.locale === "en" ? "en" : "zh-CN",
+    locale:
+      settings.locale === "en" || settings.locale === "zh-CN"
+        ? settings.locale
+        : DEFAULT_SETTINGS.locale,
     enabled:
       typeof settings.enabled === "boolean"
         ? settings.enabled

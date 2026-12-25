@@ -26,6 +26,7 @@ function mutateManagedTabs(
   mutationQueue = mutationQueue
     .catch(() => undefined)
     .then(async () => {
+      if (!chrome.storage.session) return;
       const tabs = await readManagedTabs();
       mutator(tabs);
       await chrome.storage.session.set({ [STORAGE_KEY]: tabs });
@@ -37,7 +38,7 @@ function mutateManagedTabs(
 export async function getManagedTab(
   tabId: number,
 ): Promise<ManagedTab | undefined> {
-  await mutationQueue;
+  await mutationQueue.catch(() => undefined);
   return (await readManagedTabs())[String(tabId)];
 }
 

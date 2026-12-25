@@ -14,6 +14,7 @@ import tempfile
 import time
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -31,6 +32,17 @@ DOMAIN_EXTRACTOR = tldextract.TLDExtract(
     suffix_list_urls=(),
     include_psl_private_domains=True,
 )
+
+
+def is_local_host(domain: str) -> bool:
+    host = domain.lower()
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        return ip_address(host).is_private
+    except ValueError:
+        return False
+
 
 CATEGORY_RULES = [
     (
@@ -53,11 +65,7 @@ CATEGORY_RULES = [
         "green",
         ("github", "gitlab", "gitea", "bitbucket", "coding.net", "sourcegraph"),
     ),
-    (
-        "本地开发",
-        "cyan",
-        ("localhost", "127.0.0.1", "192.168.", "10.0.", "10.1.", "172.16."),
-    ),
+    ("本地开发", "cyan", is_local_host),
     (
         "开发工具",
         "blue",
@@ -73,7 +81,7 @@ CATEGORY_RULES = [
         (
             "aws", "amazonaws", "aliyun", "cloudflare", "grafana", "prometheus",
             "argocd", "kibana", "sentry", "datadog", "vercel", "netlify", "firebase",
-            "supabase", "console.cloud", "dashboard", "仪表盘", "moras", "modelarts",
+            "supabase", "console.cloud", "dashboard", "仪表盘", "modelarts",
         ),
     ),
     (
@@ -234,8 +242,12 @@ def site_name(domain: str, titles: Counter[str]) -> str:
 def infer_group(domain: str, titles: Counter[str]) -> tuple[str, str]:
     haystack = " ".join([domain, *(title for title, _count in titles.most_common(5))]).lower()
 
-    for group_name, color, keywords in CATEGORY_RULES:
-        if any(keyword in haystack for keyword in keywords):
+    for group_name, color, matcher in CATEGORY_RULES:
+        if callable(matcher):
+            matched = matcher(domain)
+        else:
+            matched = any(keyword in haystack for keyword in matcher)
+        if matched:
             return group_name, color
 
     return "其他常用", "grey"

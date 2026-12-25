@@ -1,6 +1,7 @@
 import type {
   ExtensionSettings,
   GroupColor,
+  Locale,
   MatchType,
   RoutingRule,
 } from "./types";
@@ -32,8 +33,15 @@ export const MATCH_TYPES: MatchType[] = [
 
 export const MAX_DEBOUNCE_MS = 10_000;
 
+function detectLocale(): Locale {
+  const uiLanguage =
+    typeof chrome !== "undefined" ? chrome.i18n?.getUILanguage?.() : undefined;
+  const language = uiLanguage || globalThis.navigator?.language;
+  return language?.toLowerCase().startsWith("zh") ? "zh-CN" : "en";
+}
+
 export const DEFAULT_SETTINGS: ExtensionSettings = {
-  locale: "zh-CN",
+  locale: detectLocale(),
   enabled: true,
   autoCollapseGroups: false,
   ignorePinnedTabs: true,
@@ -52,7 +60,7 @@ export const DEFAULT_RULES: RoutingRule[] = [
     name: "GitHub",
     matchType: "domain_suffix",
     pattern: "github.com",
-    groupName: "开发",
+    groupName: DEFAULT_SETTINGS.locale === "zh-CN" ? "开发" : "Dev",
     color: "blue",
     collapse: false,
     priority: 10,

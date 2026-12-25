@@ -28,6 +28,20 @@ class HistoryRulesTest(unittest.TestCase):
             ("其他常用", "grey"),
         )
 
+    def test_local_development_uses_the_host_instead_of_title_fragments(self):
+        for host in ("localhost", "app.localhost", "127.0.0.1", "::1"):
+            with self.subTest(host=host):
+                self.assertEqual(MODULE.infer_group(host, Counter()), ("本地开发", "cyan"))
+        self.assertEqual(
+            MODULE.infer_group("example.com", Counter({"localhost": 1})),
+            ("其他常用", "grey"),
+        )
+        self.assertEqual(MODULE.infer_group("8.8.8.8", Counter()), ("其他常用", "grey"))
+        self.assertEqual(
+            MODULE.infer_group("localhost", Counter({"GitLab": 1})),
+            ("代码仓库", "green"),
+        )
+
     def test_generic_titles_do_not_become_rule_names(self):
         self.assertEqual(
             MODULE.site_name("example.com", Counter({"Login": 4})),
