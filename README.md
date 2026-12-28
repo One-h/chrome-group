@@ -2,6 +2,9 @@
 
 **[English](./README.md) | [简体中文](./README.zh-CN.md)**
 
+[![Install from the Chrome Web Store](https://img.shields.io/badge/Install-Chrome_Web_Store-1A73E8?style=for-the-badge)](https://chromewebstore.google.com/detail/auto-tab-router/bodkjehljlelaoieonpokkpnhhapbhoi)
+[![Install from Microsoft Edge Add-ons](https://img.shields.io/badge/Install-Microsoft_Edge_Add--ons-007C78?style=for-the-badge)](https://microsoftedge.microsoft.com/addons/detail/cniolkpdhdhgbgfdemobefkchghlppio)
+
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-4285F4)
 [![MIT License](https://img.shields.io/badge/License-MIT-38825B)](./LICENSE)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6)
@@ -13,7 +16,14 @@ Use URL rules to **auto organize Chrome tabs** into native **Chrome Tab Groups**
 
 Auto Tab Router is a privacy-first Manifest V3 extension with local-only routing, light & dark themes, and an interface in English and Simplified Chinese.
 
-## Install from source
+## Install
+
+Choose your browser and confirm the installation when prompted.
+
+- **Chrome** — Open the [Chrome Web Store](https://chromewebstore.google.com/detail/auto-tab-router/bodkjehljlelaoieonpokkpnhhapbhoi) and click **Add to Chrome**.
+- **Edge** — Open [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/cniolkpdhdhgbgfdemobefkchghlppio) and click **Get**.
+
+### Install from source (developers)
 
 Use Chrome 102 or later. For builds and checks, use a recent Node.js 22 release (22.13+) with npm. [CI](./.github/workflows/ci.yml) uses Node 22.
 
@@ -26,7 +36,10 @@ npm run build
 
 1. Open `chrome://extensions` and enable **Developer mode**.
 2. Click **Load unpacked** and select the generated `dist/` directory.
-3. Open `https://github.com/` in a new tab. On a fresh install, the default `github.com` rule creates a blue **Dev** group in English. The other starter rule sends `openai.com` to **AI**. Both include subdomains.
+
+### Try it after installation
+
+Open `https://github.com/` in a new tab. On a fresh install, the default `github.com` rule creates a blue **Dev** group in English. The other starter rule sends `openai.com` to **AI**. Both include subdomains.
 
 ## One-click grouping in the popup
 
